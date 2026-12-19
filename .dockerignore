@@ -1,0 +1,46 @@
+# The build context is reduced to what `next build` needs: package.json,
+# package-lock.json, next.config.ts, tsconfig.json, postcss.config.mjs,
+# scripts/ and src/.
+
+# Version control and CI
+.git
+.gitignore
+.github
+
+# Dependencies and build output, recreated inside the image
+node_modules
+.next
+next-env.d.ts
+**/*.tsbuildinfo
+
+# Environment files: Next.js copies .env and .env.production into the standalone
+# output, so a local file here would end up in the image
+.env*
+**/.env*
+
+# Local databases and test artefacts
+data
+.tmp
+**/*.db
+**/*.db-wal
+**/*.db-shm
+playwright-report
+test-results
+
+# Tests, tooling and documentation
+e2e
+src/tests
+playwright.config.ts
+vitest.config.mts
+docs
+*.md
+
+# This file and the Dockerfile
+Dockerfile
+.dockerignore
+
+# Editor and OS noise
+.idea
+.vscode
+.DS_Store
+**/*.log
