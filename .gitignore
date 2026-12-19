@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+
+# local database and test artefacts
+data/*.db
+data/*.db-wal
+data/*.db-shm
+.tmp/
+playwright-report/
+test-results/
+
+# environment
+.env
+.env.local
+.env.*.local
+
+# misc
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+AGENTS.md

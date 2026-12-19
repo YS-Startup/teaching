@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+:root {
+  /* surfaces and ink */
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --border: #d9dee6;
+  --text: #16181d;
+  --text-2: #4b5563;
+
+  /* brand */
+  --brand: #1b64be;
+  --brand-strong: #154f96;
+  --brand-soft: #e6f0fd;
+  --accent: #0f766e;
+
+  /* status: fill for marks and icons, soft + ink for badges (text wears ink) */
+  --status-good: #0aac23;
+  --status-good-soft: #e7f7ea;
+  --status-good-ink: #14532d;
+  --status-warning: #fbb315;
+  --status-warning-soft: #fff4d6;
+  --status-warning-ink: #6b4700;
+  --status-serious: #f18a59;
+  --status-serious-soft: #fdebe1;
+  --status-serious-ink: #7c2d12;
+  --status-critical: #dc3c3d;
+  --status-critical-soft: #fde8e8;
+  --status-critical-ink: #7f1d1d;
+  --status-info: #257de0;
+  --status-info-soft: #e3eefc;
+  --status-info-ink: #1e3a8a;
+
+  /* charts: validated categorical order and chrome */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --chart-text: #666666;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+
+  --color-good: var(--status-good);
+  --color-good-soft: var(--status-good-soft);
+  --color-good-ink: var(--status-good-ink);
+  --color-warn: var(--status-warning);
+  --color-warn-soft: var(--status-warning-soft);
+  --color-warn-ink: var(--status-warning-ink);
+  --color-serious: var(--status-serious);
+  --color-serious-soft: var(--status-serious-soft);
+  --color-serious-ink: var(--status-serious-ink);
+  --color-critical: var(--status-critical);
+  --color-critical-soft: var(--status-critical-soft);
+  --color-critical-ink: var(--status-critical-ink);
+  --color-info: var(--status-info);
+  --color-info-soft: var(--status-info-soft);
+  --color-info-ink: var(--status-info-ink);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-text: var(--chart-text);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3, h4 {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  /* WCAG 2.4.7: a visible focus indicator on everything focusable */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Text inputs must be at least 16px on phones so the browser does not zoom on focus */
+  input, select, textarea {
+    font-size: 1rem;
+  }
+
+  /* Grid items may shrink below their content's minimum width. Without this a long
+     line of text or a wide table stretches its column and the whole page scrolls sideways. */
+  .grid > * {
+    min-width: 0;
+  }
+}
+
+/* Skip link: first focusable element, hidden until focused */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  color: var(--brand-strong);
+  border: 2px solid var(--brand);
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Tabular figures only where numbers align in columns */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stack tables as cards on small screens (see DataList) */
+@media (max-width: 767px) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table tr {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.375rem 0;
+    text-align: right;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-2);
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

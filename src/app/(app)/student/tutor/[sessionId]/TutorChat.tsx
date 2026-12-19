@@ -1,0 +1,169 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { Button, inputClasses } from "@/components/ui/Button";
+import { Banner } from "@/components/ui/Banner";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Transcript } from "@/components/tutor/Transcript";
+import type { SessionView } from "@/lib/services/tutor";
+
+const POLL_MS = 15_000;
+
+/**
+ * The student side of a tutor session. The conversation is a log that
+ * screen readers announce politely; new messages arrive from the server
+ * after each turn, and a slow poll picks up messages from the teacher.
+ */
+export function TutorChat({ initial, disclosure }: { initial: SessionView; disclosure: string }) {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const [session, setSession] = useState(initial);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const active = session.status === "active";
+
+  // Open at the top so the title and the AI notice are in view. After the
+  // student's first turn, follow the conversation to its newest message.
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (started) endRef.current?.scrollIntoView({ block: "end" });
+  }, [session.messages.length, started]);
+
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(async () => {
+      const response = await fetch(`/api/tutor/sessions/${session.id}`).catch(() => null);
+      if (!response?.ok) return;
+      const body = (await response.json()) as { session: SessionView };
+      setSession(body.session);
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [session.id, active]);
+
+  async function post(url: string, payload?: unknown): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: payload ? { "content-type": "application/json" } : undefined,
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { session?: SessionView; error?: { message?: string } }
+        | null;
+      if (!response.ok || !body?.session) {
+        setError(body?.error?.message ?? t("error.generic"));
+        return false;
+      }
+      setSession(body.session);
+      return true;
+    } catch {
+      setError(t("error.generic"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const text = input.trim();
+    if (!text) return;
+    setInput("");
+    setStarted(true);
+    const ok = await post(`/api/tutor/sessions/${session.id}/messages`, { content: text });
+    if (!ok) setInput(text);
+  }
+
+  async function end() {
+    const ok = await post(`/api/tutor/sessions/${session.id}/end`);
+    if (ok) router.push("/student/tutor");
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-ink">{session.spaceTitle}</h1>
+          <p className="text-sm text-ink-2">{session.className}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {active ? (
+            <span className="rounded-full bg-surface-2 px-3 py-1 text-sm text-ink-2">
+              {t("tutor.timeLeft")}: {session.minutesLeft} {t("common.minutes")}
+            </span>
+          ) : null}
+          <StatusBadge status={session.status} />
+        </div>
+      </div>
+
+      <Banner tone="info" className="mb-4">
+        {disclosure}
+      </Banner>
+
+      <Transcript
+        messages={session.messages}
+        endRef={endRef}
+        labels={{
+          student: t("tutor.student"),
+          teacher: t("tutor.teacher"),
+          tutor: `${t("app.name")} · AI`,
+          conversation: t("tutor.transcript"),
+        }}
+      />
+
+      {error ? (
+        <Banner tone="critical" role="alert" className="mt-4">
+          {error}
+        </Banner>
+      ) : null}
+
+      {active ? (
+        <form onSubmit={send} className="mt-4 space-y-2">
+          <label htmlFor="tutor-message" className="block text-sm font-medium text-ink">
+            {t("tutor.placeholder")}
+          </label>
+          <textarea
+            id="tutor-message"
+            rows={2}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void send(event);
+              }
+            }}
+            className={inputClasses}
+            disabled={busy}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy || !input.trim()} aria-busy={busy}>
+              {t("tutor.send")}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setStarted(true);
+                void post(`/api/tutor/sessions/${session.id}/help`);
+              }}
+              disabled={busy || session.helpRequested}
+            >
+              {t("tutor.askTeacher")}
+            </Button>
+            <Button variant="ghost" onClick={end} disabled={busy}>
+              {t("tutor.endSession")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="mt-4 text-ink-2">{t("tutor.ended")}</p>
+      )}
+    </div>
+  );
+}

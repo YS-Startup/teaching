@@ -1,0 +1,98 @@
+# Testing strategy
+
+## 1. Layers
+
+| Layer | Tool | What it proves | Runs against |
+|---|---|---|---|
+| Unit | Vitest | Pure logic is correct: safety rules, hint ladder, time limits, scoring, attendance, early warning, session tokens, translations, both AI providers' deterministic parts. | Functions, no database |
+| Integration | Vitest | API routes behave correctly with a real database: authentication, role and relationship checks, state changes, safety escalation, approval workflow, audit logging. | Route handlers + temporary SQLite file + demo AI provider |
+| End-to-end | Playwright (Chromium) | A person can complete each role's main task in a real browser, on phone and desktop layouts, with no automated accessibility violations. | Production build (standalone server), seeded database |
+
+The AI provider is always the offline demo provider in automated tests, so results are
+deterministic and no test spends tokens or needs a network.
+
+## 2. Commands
+
+```bash
+npm run test:unit          # unit tests
+npm run test:integration   # integration tests
+npm run test               # both, as Vitest runs them together
+npm run test:e2e           # builds the app, starts it on port 3100, runs Playwright
+npm run test:all           # everything
+npm run typecheck          # tsc --noEmit
+```
+
+Playwright uses the Chromium build already installed on this machine (revision 1243, matching
+`@playwright/test` 1.63). On another machine, run `npx playwright install chromium` once.
+
+## 3. Unit tests (`src/tests/unit`)
+
+| File | Covers |
+|---|---|
+| `safety.test.ts` | Personal-information detection and redaction; harmful-content categories; distress detection and severity; answer-seeking detection; false-positive cases (for example "my phone number is a prime number" must not be treated as personal data). |
+| `guardrails.test.ts` | System prompt assembly from a space's settings; capping the scaffold level; removal of anthropomorphic phrasing; refusal to pass a final answer when the space forbids it. |
+| `scaffold.test.ts` | Hint-ladder transitions: no attempt → question; attempt → hint; hint tried → worked step; full solution only when the space allows it after an attempt. |
+| `session.test.ts` | Soft nudge near the limit; hard stop at the limit; the effective limit after a teacher's extension; duration accounting. |
+| `grades.test.ts` | Scoring of multiple-choice and short-answer items; mastery by subject; completion rate. |
+| `attendance.test.ts` | Attendance rate, chronic absence at more than 10% missed, consecutive absences, trend. |
+| `early-warning.test.ts` | Risk level and factor list for each combination of signals; an on-track student stays on track; every flag lists its reasons. |
+| `auth.test.ts` | Password hashing and verification; token signing, expiry and tampering. |
+| `i18n.test.ts` | Every key exists in all three dictionaries; interpolation; fallback to English. |
+| `demo-provider.test.ts` | Deterministic tutor replies per ladder state; each teacher tool returns the expected shape. |
+| `tools.test.ts` | Feedback drafts follow the rubric and the strengths-first structure; translation and plain-language output shape. |
+
+## 4. Integration tests (`src/tests/integration`)
+
+Each test file gets a fresh temporary database, seeded with the demo school.
+
+| File | Covers |
+|---|---|
+| `auth.test.ts` | Login with correct and wrong password; cookie attributes; `/api/auth/me`; logout; a student cannot read teacher or leader routes; a parent cannot read another family's child. |
+| `student-assignments.test.ts` | Listing, submitting once, score calculation, draft feedback hidden, approved feedback visible. |
+| `tutor.test.ts` | Consent gate for under-13 students; starting a session in an active space only; a normal turn advances the ladder; an answer-seeking turn is counted and not answered; personal information is redacted; a distress message creates a high-severity alert and returns the supportive reply without calling the provider; the hard time limit ends the session; a teacher extends the limit with a recorded reason; help request is recorded; a teacher can read the transcript and post a message. |
+| `teacher-workflow.test.ts` | Lesson-plan and quiz drafts are created and labelled; an assignment is published; a feedback draft is generated, edited, approved, and only then visible to the student; the audit log records each step. |
+| `parent.test.ts` | Overview lists only linked children; absence report is recorded; consent grant and revoke changes whether the child can start a tutor session; explain returns plain language; a message is translated and stored with the original. |
+| `leader.test.ts` | Overview metrics match the seeded data; early-warning list includes factors; interventions are created only by a person; safety alerts can be acknowledged and resolved; policy changes apply (grade availability, session limit); audit log filters. |
+
+## 5. End-to-end tests (`e2e`)
+
+| Spec | Journey |
+|---|---|
+| `auth.spec.ts` | Sign in and sign out as each role; wrong password shows an error; a student visiting a teacher URL is redirected. |
+| `student.spec.ts` | Dashboard → open an assignment → answer and submit → see the score. Start a tutor session, receive a hint (not an answer) after an attempt, ask for help, end the session. |
+| `teacher.spec.ts` | Generate a quiz draft, publish it; open a submission, generate feedback, edit it, approve it; check the tutor monitor shows the session. |
+| `parent.spec.ts` | Switch language, read a child's page, send a message, toggle AI consent. |
+| `leader.spec.ts` | Read the dashboard, open early warning, create an intervention, acknowledge a safety alert, change a policy setting. |
+| `responsive.spec.ts` | At 320×568, 390×844, 768×1024 and 1280×800: no horizontal page scroll, navigation reachable, primary content visible, tables rendered as cards on phones. Also the tab bar and its "More" sheet, the sidebar at desktop, the tab row at tablet, the current-page marker, and the skip link by keyboard. |
+| `accessibility.spec.ts` | axe-core scan of each main page per role (WCAG 2.2 A and AA rules), plus skip link, one `h1`, labelled controls. |
+
+E2E runs with one worker so that tests share a seeded database in a predictable order. Tests create
+their own records (for example a new assignment) rather than depending on another test's changes. The database
+is deleted by `e2e/reset-db.mjs` as the first step of the server command, so every run starts from the same
+seeded school. The server runs in production mode with `DEMO_MODE=1`, so the tests exercise the same
+standalone build the container runs.
+
+## 6. Test data
+
+The seed (`src/lib/db/seed.ts`) creates one fictional school, Maple Grove K-8, with 24 students in
+grades 4-7, four teachers, parents, a principal, 60 school days of attendance, assignments,
+submissions, tutor spaces and sessions, messages, announcements, events, a few safety alerts and
+an audit history. Dates are generated relative to today so the demo is always current.
+
+Demo accounts (password `brightpath` for all):
+
+| Role | Email |
+|---|---|
+| Student (grade 5) | `maya.lin@maplegrove.edu` |
+| Teacher | `elena.rivera@maplegrove.edu` |
+| Parent (two children) | `jordan.lin@example.com` |
+| Principal | `sarah.chen@maplegrove.edu` |
+
+## 7. What the tests do not prove
+
+- They do not evaluate the quality of Claude's replies. That needs a reviewed evaluation set and
+  human judgement, which this release does not include.
+- The safety classifier is keyword- and pattern-based. The tests show that the known cases are
+  caught and that obvious false positives are not; they do not show coverage of new phrasing.
+- Automated accessibility checks catch a subset of issues. Testing with screen readers and with
+  real users is still required.

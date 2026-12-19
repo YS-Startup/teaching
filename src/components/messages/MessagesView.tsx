@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { Button, inputClasses } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { AiLabel, Card, CardHeader, EmptyState } from "@/components/ui/Card";
+import { Banner } from "@/components/ui/Banner";
+import { dateTime } from "@/lib/format";
+import { LOCALE_NAMES, LOCALES, type Locale, type Role } from "@/lib/types";
+import { ExplainButton } from "@/components/parent/ExplainButton";
+import type { Contact, MessageView } from "@/lib/services/messages";
+import type { DictKey } from "@/lib/i18n/translate";
+
+interface Viewer {
+  id: string;
+  role: Role;
+  locale: Locale;
+}
+
+function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer }) {
+  const { t } = useLanguage();
+  const isRecipient = message.recipientId === viewer.id;
+  const hasTranslation = Boolean(message.translatedBody) && message.targetLocale !== null;
+  // A family reading in its own language sees the translation first.
+  const preferTranslation =
+    hasTranslation && isRecipient && message.targetLocale === viewer.locale && message.sourceLocale !== viewer.locale;
+  const [showTranslation, setShowTranslation] = useState(preferTranslation);
+  const showTranslated = hasTranslation && showTranslation;
+  const primary = showTranslated ? message.translatedBody : message.body;
+
+  return (
+    <li className="rounded-lg border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium text-ink">
+          {message.isOwn ? `${t("common.signedInAs")} → ${message.recipientName}` : `${message.senderName} → ${message.recipientName}`}
+        </p>
+        <p className="text-xs text-ink-2">{dateTime(message.createdAt)}</p>
+      </div>
+      <p className="text-sm text-ink-2">
+        {message.studentName ? `${message.studentName} · ` : ""}
+        {message.subject}
+      </p>
+      {message.aiAssisted ? (
+        <p className="mt-1">
+          <AiLabel>{t("common.aiDraft")}</AiLabel>
+        </p>
+      ) : null}
+      <p className="mt-2 whitespace-pre-wrap text-ink" lang={showTranslated ? message.targetLocale ?? undefined : message.sourceLocale}>
+        {primary}
+      </p>
+      {hasTranslation ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {showTranslated ? <AiLabel>{t("common.machineTranslation")}</AiLabel> : null}
+          <button
+            type="button"
+            onClick={() => setShowTranslation((value) => !value)}
+            className="min-h-9 rounded-md px-1 text-sm text-brand underline underline-offset-2"
+          >
+            {showTranslated ? t("common.showOriginal") : t("common.showTranslation")}
+          </button>
+        </div>
+      ) : null}
+      {isRecipient && !message.readAt ? (
+        <p className="mt-2 text-xs font-medium text-brand-strong">{t("messages.unread")}</p>
+      ) : null}
+      {viewer.role === "parent" && isRecipient ? <ExplainButton text={message.body} /> : null}
+    </li>
+  );
+}
+
+/** Two-way messages with the school, with AI help for clarity and translation. */
+export function MessagesView({
+  initialMessages,
+  contacts,
+  viewer,
+}: {
+  initialMessages: MessageView[];
+  contacts: Contact[];
+  viewer: Viewer;
+}) {
+  const { t } = useLanguage();
+  const [messages, setMessages] = useState(initialMessages);
+  const [recipient, setRecipient] = useState(() =>
+    contacts[0] ? `${contacts[0].id}|${contacts[0].studentId ?? ""}` : "",
+  );
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [translation, setTranslation] = useState<{ text: string; locale: Locale } | null>(null);
+  const [changes, setChanges] = useState<string[]>([]);
+  const [targetLocale, setTargetLocale] = useState<Locale>(viewer.locale === "en" ? "es" : viewer.locale);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  // Opening the inbox marks unread messages as read.
+  useEffect(() => {
+    const unread = initialMessages.filter((message) => message.recipientId === viewer.id && !message.readAt);
+    if (unread.length === 0) return;
+    void Promise.all(
+      unread.map((message) => fetch(`/api/messages/${message.id}/read`, { method: "POST" }).catch(() => null)),
+    ).then(() => {
+      setMessages((current) =>
+        current.map((message) => (message.recipientId === viewer.id ? { ...message, readAt: message.readAt ?? new Date().toISOString() } : message)),
+      );
+    });
+  }, [initialMessages, viewer.id]);
+
+  async function callAi(action: "improve" | "translate") {
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const response = await fetch("/api/messages/ai", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, text: body, targetLocale }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { data?: { text: string; changes?: string[]; available?: boolean }; error?: { message?: string } }
+        | null;
+      if (!response.ok || !payload?.data) {
+        setError(payload?.error?.message ?? t("error.generic"));
+        return;
+      }
+      if (action === "improve") {
+        setBody(payload.data.text);
+        setChanges(payload.data.changes ?? []);
+        setTranslation(null);
+      } else if (payload.data.available) {
+        setTranslation({ text: payload.data.text, locale: targetLocale });
+      } else {
+        setStatus(t("messages.translationUnavailable"));
+      }
+    } catch {
+      setError(t("error.generic"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!recipient || !body.trim()) return;
+    const [recipientId, studentId] = recipient.split("|");
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const response = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          recipientId,
+          studentId: studentId || null,
+          subject,
+          body,
+          translatedBody: translation?.text ?? null,
+          targetLocale: translation?.locale ?? null,
+          aiAssisted: changes.length > 0 || Boolean(translation),
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!response.ok) {
+        setError(payload?.error?.message ?? t("error.generic"));
+        return;
+      }
+      const refreshed = await fetch("/api/messages");
+      if (refreshed.ok) {
+        const data = (await refreshed.json()) as { messages: MessageView[] };
+        setMessages(data.messages);
+      }
+      setSubject("");
+      setBody("");
+      setTranslation(null);
+      setChanges([]);
+      setStatus(t("messages.sent"));
+    } catch {
+      setError(t("error.generic"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-5">
+      <section aria-labelledby="inbox-heading" className="lg:col-span-3">
+        <h2 id="inbox-heading" className="mb-3 text-lg font-semibold text-ink">
+          {t("nav.messages")}
+        </h2>
+        {messages.length === 0 ? (
+          <EmptyState title={t("common.noItems")} />
+        ) : (
+          <ul className="space-y-3">
+            {messages.map((message) => (
+              <MessageCard key={message.id} message={message} viewer={viewer} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="compose-heading" className="lg:col-span-2">
+        <Card>
+          <CardHeader title={<span id="compose-heading">{t("messages.compose")}</span>} />
+          <form onSubmit={send} className="space-y-4">
+            <Field label={t("messages.to")} htmlFor="recipient" required>
+              <select id="recipient" value={recipient} onChange={(event) => setRecipient(event.target.value)} className={inputClasses}>
+                {contacts.map((contact) => (
+                  <option key={`${contact.id}|${contact.studentId ?? ""}`} value={`${contact.id}|${contact.studentId ?? ""}`}>
+                    {contact.name} ({t(`role.${contact.role}` as DictKey)})
+                    {contact.studentName ? ` · ${contact.studentName}` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t("messages.subject")} htmlFor="subject">
+              <input id="subject" value={subject} onChange={(event) => setSubject(event.target.value)} className={inputClasses} />
+            </Field>
+            <Field label={t("messages.body")} htmlFor="body" required>
+              <textarea id="body" rows={5} value={body} onChange={(event) => setBody(event.target.value)} className={inputClasses} required />
+            </Field>
+
+            <div className="flex flex-wrap items-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => callAi("improve")} disabled={busy || !body.trim()}>
+                {t("messages.improve")}
+              </Button>
+              <div className="flex items-end gap-2">
+                <Field label={t("common.language")} htmlFor="translate-to">
+                  <select
+                    id="translate-to"
+                    value={targetLocale}
+                    onChange={(event) => setTargetLocale(event.target.value as Locale)}
+                    className="min-h-9 rounded-md border border-line bg-surface px-2 text-sm"
+                  >
+                    {LOCALES.map((code) => (
+                      <option key={code} value={code}>
+                        {LOCALE_NAMES[code]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Button variant="secondary" size="sm" onClick={() => callAi("translate")} disabled={busy || !body.trim()}>
+                  {t("feature.translate")}
+                </Button>
+              </div>
+            </div>
+
+            {changes.length > 0 ? (
+              <div className="rounded-md bg-surface-2 p-3 text-sm">
+                <p className="font-medium text-ink">
+                  <AiLabel>{t("common.aiDraft")}</AiLabel>
+                </p>
+                <ul className="mt-1 list-disc pl-5 text-ink-2">
+                  {changes.map((change) => (
+                    <li key={change}>{change}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {translation ? (
+              <div className="rounded-md bg-surface-2 p-3 text-sm">
+                <p className="font-medium text-ink">
+                  <AiLabel>{t("common.machineTranslation")}</AiLabel> {LOCALE_NAMES[translation.locale]}
+                </p>
+                <p className="mt-1 text-ink" lang={translation.locale}>
+                  {translation.text}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTranslation(null)}
+                  className="mt-1 min-h-9 rounded-md px-1 text-brand underline underline-offset-2"
+                >
+                  {t("common.close")}
+                </button>
+              </div>
+            ) : null}
+
+            <Button type="submit" disabled={busy || !body.trim() || !recipient}>
+              {t("common.send")}
+            </Button>
+            {status ? (
+              <p role="status" className="text-sm text-good-ink">
+                {status}
+              </p>
+            ) : null}
+            {error ? (
+              <Banner tone="critical" role="alert">
+                {error}
+              </Banner>
+            ) : null}
+          </form>
+        </Card>
+      </section>
+    </div>
+  );
+}

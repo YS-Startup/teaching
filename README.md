@@ -1,0 +1,132 @@
+# BrightPath — an AI-assisted K-12 school platform
+
+BrightPath is a web platform for one K-12 school. It gives **students** a guarded AI study partner, **teachers**
+drafting tools they stay in charge of, **parents** a clear view of each child in their own language, and **school
+leaders** early warning, safety alerts and AI governance.
+
+Three rules shape every feature:
+
+- **AI drafts, people decide.** Nothing AI-generated reaches a student or a family until an educator approves it.
+- **Support thinking, don't replace it.** The study partner hints; it does not hand over answers.
+- **Safety before the model.** A deterministic safety check runs on every student message before any model call.
+
+The school, people and messages in the demo are fictional. No claim is made that this software improves learning.
+
+## Quick start
+
+Requirements: Node.js 24 or later (the app uses the built-in `node:sqlite`), and npm.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+The database is created on first use and seeded with the demo school in development. Sign in with a demo
+account (the sign-in page has a button for each; the password is `brightpath`):
+
+| Role | Email | What to look at |
+|---|---|---|
+| Student, grade 5 | `maya.lin@maplegrove.edu` | Assignments, the study partner, AI literacy |
+| Teacher | `elena.rivera@maplegrove.edu` | Feedback drafts to approve, tutor monitor, planner, family messages |
+| Parent | `jordan.lin@example.com` | Two children, messages, AI consent |
+| Principal | `sarah.chen@maplegrove.edu` | Dashboard, early warning, safety alerts, AI policy, audit log |
+
+Other seeded accounts show more of the same flows in other languages: `rosa.martinez@example.com` (Spanish),
+`wei.chen@example.com` (Chinese).
+
+## Scripts
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Development server on port 3000 |
+| `npm run build` / `npm start` | Production build and server (the standalone server in `.next/standalone`) |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm run test:unit` | Unit tests (Vitest) |
+| `npm run test:integration` | Integration tests against a temporary SQLite database |
+| `npm test` | Both of the above |
+| `npm run test:e2e` | Builds the app, starts it on port 3100 and runs Playwright (Chromium) |
+| `npm run test:all` | Everything |
+
+The end-to-end run uses the Chromium build that matches `@playwright/test` 1.63. On another machine, run
+`npx playwright install chromium` once.
+
+## AI provider
+
+The app works offline with a built-in, deterministic provider, so the demo and every test run without a network
+or an API key. To use a real model, set `ANTHROPIC_API_KEY` (or run `ant auth login`); with `AI_PROVIDER=auto`
+(the default) the app then uses Claude through the official Anthropic SDK, model `claude-opus-5-5`. If the
+provider fails on a turn, the offline provider answers that turn and the fallback is recorded.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_PATH` | `data/brightpath.db` | SQLite file |
+| `SESSION_SECRET` | development fallback | Key for session cookies; required in production |
+| `DEMO_MODE` | unset | `1` loads the demo school and its sign-in buttons in production; without it a production server starts empty |
+| `AI_PROVIDER` | `auto` | `demo`, `claude`, or `auto` |
+| `ANTHROPIC_API_KEY` | unset | Enables Claude in `auto` mode |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Model for the Claude provider |
+
+Copy `.env.example` to `.env.local` to set them.
+
+## Docker
+
+```bash
+docker build -t brightpath .
+docker run --rm -p 3000:3000 \
+  -e SESSION_SECRET="$(openssl rand -hex 32)" \
+  -e DEMO_MODE=1 \
+  -v brightpath-data:/app/data \
+  brightpath
+```
+
+The image runs as an unprivileged user and supports `linux/amd64` and `linux/arm64`. It refuses to start
+without a `SESSION_SECRET` of at least 32 characters. Without `DEMO_MODE=1` it starts with an empty database
+and no accounts; the app has no first-run administrator flow yet. The database lives in `/app/data`; mount a
+volume there to keep it.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main`, version tags and pull requests:
+
+1. **test** — typecheck, unit and integration tests.
+2. **e2e** — Playwright in Chromium.
+3. **image** — builds the container, checks that it refuses to start without a secret, starts it and checks
+   the health endpoint and the sign-in page.
+4. **publish** — after the first three pass, builds `linux/amd64` and `linux/arm64`, pushes the image to
+   `ghcr.io/ys-startup/teaching`, and runs the pushed image on both architectures. This job runs only for
+   `main`, `v*` tags, or a manual run with "publish" ticked.
+
+Actions are pinned to commit SHAs; Dependabot keeps the pins and the npm dependencies current.
+
+## Layout
+
+```
+docs/            research, requirements, architecture, design system, testing, safety and privacy
+src/app/         pages (App Router) and API route handlers
+src/components/  UI kit, charts, shell, tutor and message components
+src/lib/ai/      safety classifier, guardrails, hint ladder, tools, providers (offline and Claude)
+src/lib/auth/    passwords, session tokens, access control
+src/lib/db/      schema, connection, seeded demo school
+src/lib/domain/  attendance, grades, early warning (pure functions)
+src/lib/i18n/    English, Spanish and Chinese dictionaries
+src/lib/services/use-case functions shared by pages and API routes
+src/tests/       unit and integration tests
+e2e/             Playwright specs
+```
+
+## Documentation
+
+1. [Research: AI platforms for K-12 schools](docs/01-research.md) — what the sources say and the decision each finding drove
+2. [Product requirements](docs/02-prd.md) — personas, features, acceptance criteria, non-goals, roadmap
+3. [Architecture](docs/03-architecture.md) — stack, data model, AI pipeline, API surface
+4. [Design system](docs/04-design-system.md) — responsive rules, tokens, components, charts, accessibility checklist
+5. [Testing strategy](docs/05-testing.md) — what each layer proves and how to run it
+6. [AI safety, privacy and governance](docs/06-ai-safety-and-privacy.md) — responsibilities, classifier, escalation, data minimisation, gaps
+
+## Known limits
+
+- The safety classifier is pattern-based. It is a floor, not a complete classifier.
+- A real deployment needs a data privacy agreement, a district AI policy, a named safeguarding lead and legal review.
+- Tutor transcripts are kept for the number of days in the policy, but the purge job is not built yet.
+- AI literacy lessons are in English only; the interface and safety messages are translated.
+- One school per deployment. Roster import, SMS delivery and single sign-on are on the roadmap.
