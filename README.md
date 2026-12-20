@@ -124,6 +124,7 @@ e2e/             Playwright specs
 4. [Design system](docs/04-design-system.md) — responsive rules, tokens, components, charts, accessibility checklist
 5. [Testing strategy](docs/05-testing.md) — what each layer proves and how to run it
 6. [AI safety, privacy and governance](docs/06-ai-safety-and-privacy.md) — responsibilities, classifier, escalation, data minimisation, gaps
+7. [Tools landscape](docs/07-tools-landscape.md) — what other products automate for each role, in the US and in Chinese K-12, and what the evidence says
 
 ## Known limits
 

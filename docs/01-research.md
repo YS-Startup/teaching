@@ -6,6 +6,9 @@ eight question areas. This document records what the sources say, then the desig
 finding drove. Every "Design decision" line is implemented somewhere in this repository; the last
 column points to it.
 
+A later round (20 December 2026) surveyed the tools on the market task by task, for each role and for Chinese
+K-12. It is in [07-tools-landscape.md](./07-tools-landscape.md).
+
 Searches run:
 
 | # | Question | Query |
