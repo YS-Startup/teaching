@@ -206,9 +206,9 @@ jobs:
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-24.04
-    # A cold emulated arm64 build (npm ci plus next build under QEMU) is slow, and
-    # BuildKit only exports the cache when the whole build succeeds, so give the
-    # first run room to finish and warm the cache for the next one.
+    # The first run on an empty cache pulls two base images and builds the app once,
+    # and BuildKit only exports the cache when the whole build succeeds, so give
+    # that run room to finish and warm the cache for the next one.
     timeout-minutes: 120
     concurrency:
       group: publish-${{ github.workflow }}-${{ github.ref }}
@@ -242,6 +242,8 @@ jobs:
             echo "No Docker Hub token configured; pulling anonymously."
           fi
 
+      # The build itself no longer needs emulation (the application is built on the
+      # runner's own architecture), but the smoke test starts the arm64 image.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
@@ -311,27 +313,64 @@ jobs:
       # The image job tested a different build. This runs what was actually pushed,
       # on both architectures, so a broken arm64 image cannot reach consumers
       # unnoticed. QEMU is already installed, so this costs no second build.
+      #
+      # Each architecture is started from its own manifest digest, read out of the
+      # manifest list that the build step recorded, and `docker run` is given no
+      # --platform: some Docker versions refuse `--platform` together with a
+      # reference that pins a manifest list by digest ("cannot overwrite digest").
+      # A digest of a single manifest needs no platform selection, and arm64 runs
+      # through the QEMU binfmt handlers that the Set up QEMU step registered.
       - name: Smoke test the published image on both architectures
         env:
           REPOSITORY: ${{ github.repository }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          image="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')@$DIGEST"
-          echo "Testing $image"
+          set -euo pipefail
+          repository="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "Testing $repository@$DIGEST"
+          # The list is read back from the registry by the digest the build step
+          # reported, so the digests below are members of what was pushed. Its
+          # attestation entries have platform unknown/unknown and are not matched.
+          manifest_list=$(docker buildx imagetools inspect --raw "$repository@$DIGEST")
           smoke() {
             platform="$1"
             name="$2"
+            digest=$(printf '%s\n' "$manifest_list" \
+              | jq -r --arg platform "$platform" \
+                'first(.manifests[] | select(.platform.os + "/" + .platform.architecture == $platform) | .digest) // empty') || {
+              echo "$platform: could not read the published manifest list."
+              return 1
+            }
+            if [ -z "$digest" ]; then
+              echo "$platform: the published manifest list has no entry for this platform."
+              printf '%s\n' "$manifest_list"
+              return 1
+            fi
+            image="$repository@$digest"
+            echo "$platform: running $image"
+            docker pull "$image"
+            arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
+            if [ "$arch" != "$platform" ]; then
+              echo "$platform: the image at $digest reports architecture $arch."
+              return 1
+            fi
             docker rm --force "$name" >/dev/null 2>&1 || true
-            docker run --detach --name "$name" --platform "$platform" \
+            docker run --detach --name "$name" \
               --publish 3000:3000 \
               --env SESSION_SECRET=ci-smoke-test-secret-not-for-production \
               --env AI_PROVIDER=demo \
               --env DEMO_MODE=1 \
               "$image" >/dev/null
-            for attempt in $(seq 1 120); do
-              # The first call creates and seeds the database; under emulation that
-              # can take a while, so the poll is generous but still bounded.
-              if body=$(curl -fsS --max-time 30 http://127.0.0.1:3000/api/health) \
+            # The first call creates and seeds the database, which is slow under
+            # emulation. The wait is bounded by wall clock rather than by a count
+            # of attempts, so a container that accepts the connection and then
+            # never answers cannot keep the runner busy for an hour.
+            started=$SECONDS
+            deadline=$((SECONDS + 300))
+            attempt=0
+            while [ "$SECONDS" -lt "$deadline" ]; do
+              attempt=$((attempt + 1))
+              if body=$(curl -fsS --max-time 10 http://127.0.0.1:3000/api/health) \
                 && echo "$body" | grep -q '"status":"ok"' \
                 && echo "$body" | grep -q '"database":"ready"'; then
                 status=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login)
@@ -345,14 +384,15 @@ jobs:
                 docker rm --force "$name" >/dev/null
                 return 0
               fi
-              if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != "true" ]; then
+              if [ "$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null || true)" != "true" ]; then
                 echo "$platform: the container stopped before it became healthy."
                 docker logs "$name" || true
                 return 1
               fi
+              echo "$platform: attempt $attempt, $((SECONDS - started))s elapsed, not healthy yet."
               sleep 2
             done
-            echo "$platform: the container did not become healthy in time."
+            echo "$platform: the container did not become healthy within 300 seconds."
             docker logs "$name" || true
             return 1
           }
