@@ -12,6 +12,7 @@ import { getSchool } from "./school";
 import { getConsent, listSpacesForStudent, type SpaceView } from "./tutor";
 import {
   requiresConsent,
+  AI_USE_NOTE_MAX,
   type FeedbackStatus,
   type Question,
   type SubmissionStatus,
@@ -56,11 +57,12 @@ interface AssignmentJoin {
   max_score: number | null;
   feedback_status: FeedbackStatus | null;
   submitted_at: string | null;
+  ai_use_note: string | null;
 }
 
 const ASSIGNMENT_SELECT = `
   SELECT a.id, a.title, a.description, a.subject, a.due_date, a.questions_json, c.name AS class_name,
-         s.status, s.score, s.max_score, s.feedback_status, s.submitted_at
+         s.status, s.score, s.max_score, s.feedback_status, s.submitted_at, s.ai_use_note
   FROM assignments a
   JOIN classes c ON c.id = a.class_id
   JOIN enrollments e ON e.class_id = a.class_id AND e.student_id = ?
@@ -109,6 +111,8 @@ export interface AssignmentDetail {
     feedback: string | null;
     feedbackStatus: FeedbackStatus;
     submittedAt: string | null;
+    /** The student's AI-use statement; only ever set when the work is turned in. */
+    aiUseNote: string | null;
     breakdown: { questionId: string; correct: boolean | null }[] | null;
   };
 }
@@ -145,6 +149,7 @@ export function getAssignmentForStudent(
       feedback: row.feedback_status === "approved" ? getApprovedFeedback(assignmentId, studentId) : null,
       feedbackStatus: row.feedback_status ?? "none",
       submittedAt: row.submitted_at,
+      aiUseNote: submitted ? row.ai_use_note : null,
       breakdown: submitted
         ? scoreSubmission(questions, parsedAnswers).breakdown.map((item) => ({
             questionId: item.questionId,
@@ -176,6 +181,7 @@ export function submitAssignment(
   student: User,
   assignmentId: string,
   answers: Record<string, string>,
+  aiUseNote?: string,
 ): SubmitResult {
   const db = getDb();
   const row = db
@@ -212,15 +218,17 @@ export function submitAssignment(
   const needsReview = result.breakdown.some((item) => item.correct === null);
   const status: SubmissionStatus = needsReview ? "submitted" : "graded";
   const submittedAt = nowIso();
+  // Optional, and written only here: the statement is made at the moment the work is turned in.
+  const note = aiUseNote ? Array.from(aiUseNote.trim()).slice(0, AI_USE_NOTE_MAX).join("") || null : null;
 
   if (row.submission_id) {
     db.prepare(
-      "UPDATE submissions SET answers_json = ?, status = ?, submitted_at = ?, score = ?, max_score = ? WHERE id = ?",
-    ).run(JSON.stringify(clean), status, submittedAt, result.score, result.maxScore, row.submission_id);
+      "UPDATE submissions SET answers_json = ?, status = ?, submitted_at = ?, score = ?, max_score = ?, ai_use_note = ? WHERE id = ?",
+    ).run(JSON.stringify(clean), status, submittedAt, result.score, result.maxScore, note, row.submission_id);
   } else {
     db.prepare(
-      "INSERT INTO submissions (id, assignment_id, student_id, answers_json, status, submitted_at, score, max_score) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run(newId("sub"), assignmentId, student.id, JSON.stringify(clean), status, submittedAt, result.score, result.maxScore);
+      "INSERT INTO submissions (id, assignment_id, student_id, answers_json, status, submitted_at, score, max_score, ai_use_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run(newId("sub"), assignmentId, student.id, JSON.stringify(clean), status, submittedAt, result.score, result.maxScore, note);
   }
   return { status, score: result.score, maxScore: result.maxScore, needsReview };
 }

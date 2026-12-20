@@ -84,4 +84,28 @@ test.describe("teacher", () => {
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByText("Message sent.")).toBeVisible();
   });
+
+  test("prints a substitute hand-off for a class", async ({ page }) => {
+    await signIn(page, "teacher");
+    await page.goto("/teacher/classes/cls_g5math");
+    await page.getByRole("link", { name: "Substitute hand-off" }).click();
+    await expect(page).toHaveURL(/\/teacher\/classes\/cls_g5math\/handoff$/);
+
+    await expect(page.getByRole("heading", { level: 1, name: "Grade 5 Math" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Study partner spaces" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Work still due" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Roster" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Maya Lin" })).toBeVisible();
+
+    // Work that is still due is shown with its questions and hints, but never with the
+    // worked explanation a student sees after turning the work in.
+    await expect(page.getByText("Adding fractions with unlike denominators").first()).toBeVisible();
+    await expect(page.getByText("Rewrite 1/2 as fourths.").first()).toBeVisible();
+    const body = await page.locator("main").innerText();
+    expect(body).not.toContain("1/2 = 2/4, and 2/4 + 1/4 = 3/4");
+
+    // A class another teacher owns is not there.
+    await page.goto("/teacher/classes/cls_g7math/handoff");
+    await expect(page.getByText("Page not found")).toBeVisible();
+  });
 });

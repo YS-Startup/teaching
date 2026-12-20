@@ -56,6 +56,8 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | S3b | Healthy use | A soft nudge near the time limit, a hard stop at the limit that the student cannot bypass, a reminder that the tutor is software, and an "Ask my teacher" button at any time. |
 | S4 | AI literacy | Five short lessons with a one-question check each: what AI is, when not to use it, checking answers, privacy, fairness. Progress is saved. |
 | S5 | Language | Interface language can be changed (English, Spanish, Chinese). |
+| S6 | AI-use statement | When turning work in, a student may state whether and how they used AI (optional, at most 500 characters). It is stored with the submission, shown to the teacher while grading and to the family on the child's page, and is not returned before the work is turned in. |
+| S7 | Calendar | "Add to calendar" on each assignment not yet turned in, and one download for everything still ahead: school events and assignments due today or later. The file holds only that student's own items. |
 
 ### Teacher
 
@@ -68,6 +70,9 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | T5 | Tutor spaces | Create and edit a space: topic, instructions, guardrails (no direct answers, worked example after attempt, hint depth), time limit, active or paused. |
 | T6 | Tutor monitor | See each session's status, last activity, message count, offloading attempts and help requests. Read the transcript. Send a teacher message into a session. |
 | T7 | Family messages | Compose a message to a parent, optionally improve clarity and tone with AI, translate, then send. The teacher reviews the final text before sending. |
+| T8 | Forms | Create a form for a class: title, description, due date, up to ten text or checkbox fields. See who has responded, publish or close, remind only the families who have not responded, download the responses as CSV. A teacher manages only their own forms. |
+| T9 | Substitute hand-off | A printable page for a class with the tutor space instructions, the work still due and the roster. It carries no risk, attendance, behaviour, grade or contact data. |
+| T10 | Calendar | "Add to calendar" on each published assignment in a class list. The whole-calendar download holds the teacher's own classes' work due today or later and the school's events; a leader's holds the events only. |
 
 ### Parent
 
@@ -75,10 +80,14 @@ Status key: **v1** = in this release. **Later** = roadmap.
 |---|---|---|
 | P1 | Family dashboard | One card per child with attendance, work due, latest feedback. Announcements and upcoming events. Pending actions are at the top. |
 | P2 | Child detail | Attendance rate and recent record, assignments with status and approved feedback, tutor activity summary (sessions, minutes, topics). |
-| P3 | Messages | Two-way messaging with teachers. A message is shown in the parent's language with the original available. Machine translation is labelled. |
+| P3 | Messages | Two-way messaging with teachers. A message is shown in the parent's language with the original available. Machine translation is labelled; a school-authored translation, such as a form reminder, is labelled as the school's. |
 | P4 | Explain this | Select a school term or message and get a plain-language explanation in the parent's language. |
 | P5 | Report an absence | Submit a date and reason; it appears in the child's attendance record as excused pending office review. |
 | P6 | AI transparency and consent | A page stating what AI tools are used, what data they see, what they never do, and a consent switch for the AI tutor for children under 13. |
+| P7 | Pending actions | The family dashboard lists what needs the parent: unread messages, forms awaiting signature, absence reports awaiting the office, and a child under 13 with no AI consent decision. |
+| P8 | Forms | Read and sign a form for a child: answer the fields, type a name, tick the attestation. A signed form shows who signed and when. Signing again replaces the earlier response while the form is open. |
+| P9 | Approved AI tools | The AI information page lists the tools the school has approved, what each is for, what data it receives, and marks each as approved. Tools still under review and tools that were retired are not on the family's list. Internal notes are never shown. |
+| P10 | Calendar | "Add to calendar" on each event and on each assignment for a child. |
 
 ### School leader
 
@@ -89,6 +98,9 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | L3 | Safety | Queue of alerts with category, severity, time and excerpt. Acknowledge or resolve with a note. Summary counts by category. |
 | L4 | Governance | Policy settings: tutor availability by grade, default session limit, transcript retention days, safeguarding lead contact. An audit log of AI actions with filters. |
 | L5 | Announcements | Publish an announcement to families, with translations, from the leader role. |
+| L6 | Forms | Create a school-wide or grade form. Completion view by student, reminders to non-responders, CSV export. |
+| L7 | Approved AI tools | An inventory of AI tools the school has approved, is reviewing or has retired, with purpose, data shared, status and internal notes. A tool is retired, never deleted. |
+| L8 | Early-warning reviews | A leader records a decision about a flagged student from the early-warning list (no action, or action taken) with a reason; a teacher may record one through the API, as for support plans. The latest decision appears with the flag, and the dashboard counts students reviewed with no action by program group so a disproportionate pattern is visible. |
 
 ### Cross-cutting
 
@@ -110,14 +122,33 @@ Status key: **v1** = in this release. **Later** = roadmap.
 - Multiple schools or district roll-ups.
 - Grading of long-form essays by AI. Short-answer and multiple-choice only.
 - Any automated decision about a student. Risk flags are inputs to an educator's decision.
+- Public links that work without signing in (conference booking, absence reporting).
+- Draft history for student work. A student turns work in once.
 
 ## Roadmap
 
 1. OneRoster 1.2 roster import and LTI 1.3 launch.
 2. SMS delivery and translation reviewed by humans.
-3. SSO and district multi-school views.
-4. Standards alignment for generated items using a state standards file.
-5. A pilot evaluation with pre- and post-measures, designed with the school.
+3. Conference booking and absence reporting without an account: tokenised links a family can open without
+   signing in. This needs the delivery channel in item 2 and a public, rate-limited surface the platform
+   does not have yet.
+4. SSO and district multi-school views.
+5. Standards alignment for generated items using a state standards file.
+6. A pilot evaluation with pre- and post-measures, designed with the school.
+7. Draft history for student work, if the school moves from single submission to drafts.
+
+## What came from the tools landscape
+
+[07-tools-landscape.md](./07-tools-landscape.md) surveyed the tools on the market task by task. Five of its
+roadmap candidates are built: calendar export (S7, P10), the AI-use statement (S6), forms with e-signature
+and completion tracking (T8, P7, P8, L6), the approved-tool inventory and early-warning review record
+(L7, L8, P9), and the substitute hand-off (T9). Three were deferred:
+
+| Candidate | Why not now |
+|---|---|
+| Conference booking by link without a parent account | Needs an unauthenticated, tokenised public surface; every route requires a signed-in session today |
+| Absence reporting without an account | The same, and it needs SMS or email to deliver the link |
+| Draft history as process evidence | Students turn work in once, so there are no drafts to keep |
 
 ## Open questions for the school
 

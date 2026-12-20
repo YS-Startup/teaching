@@ -67,7 +67,7 @@ export function BottomNav({ role }: { role: Role }) {
     <>
       <nav
         aria-label={t("nav.primary")}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         <ul className="flex">
           {tabs.map((item) => {
@@ -111,7 +111,7 @@ export function BottomNav({ role }: { role: Role }) {
       </nav>
 
       {open ? (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className="fixed inset-0 z-40 md:hidden print:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={close} aria-hidden="true" />
           <div
             id="more-sheet"

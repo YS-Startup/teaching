@@ -1,6 +1,7 @@
 import {
   Bot,
   ClipboardList,
+  FileText,
   House,
   Info,
   LayoutDashboard,
@@ -37,11 +38,13 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/teacher/grading", labelKey: "nav.grading", icon: SquareCheckBig },
     { href: "/teacher/tutor", labelKey: "nav.spaces", icon: Bot },
     { href: "/teacher/messages", labelKey: "nav.messages", icon: Mail },
+    { href: "/teacher/forms", labelKey: "nav.forms", icon: FileText },
   ],
   parent: [
     { href: "/parent", labelKey: "nav.family", icon: House },
     { href: "/parent/messages", labelKey: "nav.messages", icon: Mail },
     { href: "/parent/ai-info", labelKey: "nav.aiInfo", icon: Info },
+    { href: "/parent/forms", labelKey: "nav.forms", icon: FileText },
   ],
   leader: [
     { href: "/leader", labelKey: "nav.dashboard", icon: LayoutDashboard },
@@ -49,6 +52,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/leader/safety", labelKey: "nav.safety", icon: ShieldAlert },
     { href: "/leader/governance", labelKey: "nav.governance", icon: Settings },
     { href: "/leader/announcements", labelKey: "nav.announcements", icon: Megaphone },
+    { href: "/leader/forms", labelKey: "nav.forms", icon: FileText },
   ],
 };
 

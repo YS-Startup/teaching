@@ -25,6 +25,7 @@ export function handleError(error: unknown): Response {
         return jsonError("invalid", message, 400);
       case "already_submitted":
       case "session_closed":
+      case "form_closed":
         return jsonError(code, message, 409);
       case "ai_disabled":
       case "grade_disabled":

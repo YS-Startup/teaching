@@ -121,8 +121,13 @@ export default async function LeaderDashboardPage() {
           title={t("leader.equity")}
           description={t("leader.equityDesc")}
           table={{
-            columns: [t("leader.count"), t("leader.chronic"), t("leader.attendance")],
-            rows: data.equity.map((row) => [groupLabel(row.group), pct(row.chronicAbsenceRate, 1), pct(row.attendanceRate, 1)]),
+            columns: [t("leader.count"), t("leader.chronic"), t("leader.attendance"), t("leader.reviewedNoAction")],
+            rows: data.equity.map((row) => [
+              groupLabel(row.group),
+              pct(row.chronicAbsenceRate, 1),
+              pct(row.attendanceRate, 1),
+              row.reviewedNoAction,
+            ]),
           }}
         >
           <RankedBars

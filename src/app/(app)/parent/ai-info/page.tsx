@@ -4,7 +4,10 @@ import { getPageContext } from "@/lib/page-context";
 import { listChildren } from "@/lib/services/parent";
 import { getSchool } from "@/lib/services/school";
 import { getConsent } from "@/lib/services/tutor";
-import { Card, CardHeader, PageHeader } from "@/components/ui/Card";
+import { listApprovedToolsForFamilies, type FamilyToolView } from "@/lib/services/governance";
+import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
+import { DataTable, type Column } from "@/components/ui/DataTable";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ConsentSwitch } from "../ConsentSwitch";
 
 export default async function ParentAiInfoPage() {
@@ -12,6 +15,14 @@ export default async function ParentAiInfoPage() {
   const { t } = await getPageContext(user);
   const children = listChildren(user.id);
   const policy = getSchool(user.schoolId).policy;
+  const tools = listApprovedToolsForFamilies(user.schoolId);
+
+  const toolColumns: Column<FamilyToolView>[] = [
+    { key: "name", header: t("tools.name"), render: (tool) => <span className="font-medium text-ink">{tool.name}</span> },
+    { key: "purpose", header: t("tools.purpose"), render: (tool) => <span className="text-ink-2">{tool.purpose}</span> },
+    { key: "dataShared", header: t("tools.dataShared"), render: (tool) => tool.dataShared || "–" },
+    { key: "status", header: t("tools.status"), render: (tool) => <StatusBadge status={tool.status} /> },
+  ];
 
   return (
     <>
@@ -50,6 +61,17 @@ export default async function ParentAiInfoPage() {
         <p className="mt-2 text-sm text-ink-2">
           {t("leader.safeguardingLead")}: {policy.safeguardingLeadName} ({policy.safeguardingLeadEmail})
         </p>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader title={t("tools.title")} description={t("tools.familyIntro")} />
+        <DataTable
+          caption={t("tools.title")}
+          columns={toolColumns}
+          rows={tools}
+          rowKey={(tool) => tool.id}
+          empty={<EmptyState title={t("tools.empty")} />}
+        />
       </Card>
 
       <Card className="mt-6">

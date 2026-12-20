@@ -51,7 +51,16 @@ function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer
       </p>
       {hasTranslation ? (
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          {showTranslated ? <AiLabel>{t("common.machineTranslation")}</AiLabel> : null}
+          {showTranslated ? (
+            message.aiAssisted ? (
+              <AiLabel>{t("common.machineTranslation")}</AiLabel>
+            ) : (
+              // The school's own wording in the family's language, not a machine translation.
+              <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-2">
+                {t("common.schoolTranslation")}
+              </span>
+            )
+          ) : null}
           <button
             type="button"
             onClick={() => setShowTranslation((value) => !value)}

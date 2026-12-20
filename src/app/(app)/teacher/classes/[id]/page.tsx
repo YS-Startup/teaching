@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Bot } from "lucide-react";
+import { ArrowLeft, Bot, FileText } from "lucide-react";
 import { requirePageUser } from "@/lib/auth/server";
 import { getPageContext } from "@/lib/page-context";
 import { getClassDetail } from "@/lib/services/teacher";
@@ -9,6 +9,7 @@ import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AiLabel } from "@/components/ui/Card";
+import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
 import type { ClassAssignmentView, ClassStudentView } from "@/lib/services/teacher";
 
 export default async function TeacherClassPage({ params }: { params: Promise<{ id: string }> }) {
@@ -74,6 +75,16 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
       align: "right",
     },
     { key: "graded", header: t("status.graded"), render: (row) => String(row.graded), align: "right" },
+    {
+      key: "calendar",
+      header: t("calendar.add"),
+      render: (row) =>
+        row.status === "published" ? (
+          <AddToCalendarLink kind="assignment" id={row.id} label={t("calendar.add")} itemTitle={row.title} />
+        ) : (
+          <span className="text-ink-2">–</span>
+        ),
+    },
   ];
 
   return (
@@ -87,6 +98,15 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
         description={`${detail.class.subject} · ${t("common.grade")} ${detail.class.gradeLevel}${
           detail.class.room ? ` · ${detail.class.room}` : ""
         }`}
+        action={
+          <Link
+            href={`/teacher/classes/${detail.class.id}/handoff`}
+            className="inline-flex min-h-11 items-center gap-2 text-sm text-brand underline underline-offset-2"
+          >
+            <FileText aria-hidden="true" className="h-4 w-4" />
+            {t("handoff.title")}
+          </Link>
+        }
       />
 
       <section aria-labelledby="roster-heading">

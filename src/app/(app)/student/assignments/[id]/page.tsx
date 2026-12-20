@@ -48,6 +48,10 @@ export default async function StudentAssignmentDetailPage({ params }: { params: 
             ) : (
               <p className="mt-3 text-sm text-ink-2">{t("student.feedbackPending")}</p>
             )}
+            <div className="mt-4">
+              <p className="text-sm font-medium text-ink-2">{t("aiUse.statement")}</p>
+              <p className="mt-1 text-ink">{assignment.submission.aiUseNote ?? t("aiUse.none")}</p>
+            </div>
           </Card>
         </div>
       ) : null}

@@ -2,6 +2,7 @@ import { requirePageUser } from "@/lib/auth/server";
 import { getPageContext } from "@/lib/page-context";
 import { getSchool } from "@/lib/services/school";
 import { listAuditLog, type AuditView } from "@/lib/services/leader";
+import { listApprovedTools } from "@/lib/services/governance";
 import { dateTime } from "@/lib/format";
 import type { DictKey } from "@/lib/i18n/translate";
 import { Button, inputClasses } from "@/components/ui/Button";
@@ -9,6 +10,7 @@ import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { PolicyForm } from "./PolicyForm";
+import { ApprovedTools } from "./ApprovedTools";
 
 const FEATURES = [
   "tutor",
@@ -73,6 +75,16 @@ export default async function LeaderGovernancePage({
         <Card>
           <CardHeader title={<span id="policy-heading">{t("leader.policy")}</span>} />
           <PolicyForm initial={policy} />
+        </Card>
+      </section>
+
+      <section aria-labelledby="tools-heading" className="mt-6">
+        <Card>
+          <CardHeader
+            title={<span id="tools-heading">{t("tools.title")}</span>}
+            description={t("tools.leaderIntro")}
+          />
+          <ApprovedTools tools={listApprovedTools(user.schoolId, true)} />
         </Card>
       </section>
 

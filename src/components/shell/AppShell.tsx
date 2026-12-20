@@ -35,7 +35,7 @@ export function AppShell({
           {t("nav.skip")}
         </a>
 
-        <header className="sticky top-0 z-20 border-b border-line bg-surface">
+        <header className="sticky top-0 z-20 border-b border-line bg-surface print:hidden">
           <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-4">
             <Link href={homeFor(user.role)} className="flex min-h-11 items-center gap-2 font-semibold text-ink">
               <School aria-hidden="true" className="h-5 w-5 text-brand" />
@@ -59,7 +59,7 @@ export function AppShell({
         </header>
 
         <div className="mx-auto flex w-full max-w-7xl flex-1">
-          <aside className="hidden w-64 shrink-0 border-r border-line p-4 lg:block">
+          <aside className="hidden w-64 shrink-0 border-r border-line p-4 lg:block print:hidden">
             <nav aria-label={t("nav.primary")}>
               <NavList role={user.role} />
             </nav>

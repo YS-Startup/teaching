@@ -37,6 +37,7 @@ export function getDb(): DatabaseSync {
     db.exec("PRAGMA foreign_keys = ON;");
     db.exec(SCHEMA_SQL);
     ensureColumn(db, "tutor_sessions", "extra_minutes", "INTEGER NOT NULL DEFAULT 0");
+    ensureColumn(db, "submissions", "ai_use_note", "TEXT");
     seedIfEmpty(db);
     globalThis.__brightPathDb = db;
   }

@@ -92,6 +92,10 @@ Rules:
   chart cannot be read at that width, the table view is the default.
 - Content reflows at 200% zoom (a 1280px desktop becomes 640 CSS pixels) with no loss of function.
 
+**Print.** The app shell (header, sidebar, tab bar and More sheet) is `print:hidden`, so a printed page
+is the content only. The substitute hand-off is designed for print: its back link and Print button are
+hidden on paper.
+
 ## 4. Navigation
 
 - **Skip link** is the first focusable element: "Skip to main content".
@@ -112,6 +116,9 @@ Rules:
 | `StatusBadge` | Icon + text. Uses status soft and ink tokens. Never colour alone. |
 | `DataList` | Table on `md` and up; stacked cards below. Column headers stay associated. |
 | `Field` | Visible label above the control, optional hint, error message linked by `aria-describedby`. |
+| `AddToCalendarLink` | Plain `<a download>`, never `next/link`; in a list, the item title is an `aria-describedby` description, not part of the link's name. |
+| `FormsTable`, `FormDetail` | Staff list and completion view. Status with `StatusBadge`; publish, close, remind and export in one row. |
+| `SignForm` | A family's signature: fields, typed name, attestation checkbox. Errors with `role="alert"`. |
 | `Banner` | AI disclosure, safety notice, time-limit nudge. Uses `role="status"` or `role="alert"` as appropriate. |
 | `EmptyState` | Short explanation and one action. |
 | `Sheet` | Mobile bottom sheet with focus trap and Escape to close. |

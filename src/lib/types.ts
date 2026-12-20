@@ -104,3 +104,17 @@ export const UNDER_13_GRADE = 7; // grades 7 and below are treated as under 13 f
 export function requiresConsent(gradeLevel: number | null): boolean {
   return gradeLevel !== null && gradeLevel <= UNDER_13_GRADE;
 }
+
+/** Longest AI-use statement a student may attach to a submission, in characters. */
+export const AI_USE_NOTE_MAX = 500;
+
+export type FormStatus = "draft" | "published" | "closed";
+export type FormAudience = "school" | "grade" | "class";
+
+/** One question or statement on a form. Ids are assigned in order: f1, f2, … */
+export interface FormField {
+  id: string;
+  label: string;
+  type: "text" | "checkbox";
+  required: boolean;
+}

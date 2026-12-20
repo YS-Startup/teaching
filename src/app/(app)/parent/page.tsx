@@ -3,10 +3,11 @@ import { ChevronRight } from "lucide-react";
 import { requirePageUser } from "@/lib/auth/server";
 import { getPageContext } from "@/lib/page-context";
 import { localized } from "@/lib/i18n/translate";
+import { formatDate } from "@/lib/domain/dates";
 import { getParentOverview } from "@/lib/services/parent";
 import { dateTime, pct, shortDate } from "@/lib/format";
-import { Banner } from "@/components/ui/Banner";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
+import { AddToCalendarLink, DownloadCalendarLink } from "@/components/calendar/CalendarLinks";
 
 export default async function ParentDashboardPage() {
   const user = await requirePageUser(["parent"]);
@@ -15,15 +16,29 @@ export default async function ParentDashboardPage() {
 
   return (
     <>
-      <PageHeader title={t("parent.title")} />
+      <PageHeader title={t("parent.title")} action={<DownloadCalendarLink label={t("calendar.all")} />} />
 
-      {overview.unreadMessages > 0 ? (
-        <Banner tone="info" className="mb-6">
-          <Link href="/parent/messages" className="text-brand-strong underline underline-offset-2">
-            {overview.unreadMessages} {t("parent.unread")}
-          </Link>
-        </Banner>
-      ) : null}
+      <section aria-labelledby="pending-heading" className="mb-6">
+        <Card>
+          <CardHeader title={<span id="pending-heading">{t("pending.title")}</span>} />
+          {overview.pendingActions.length === 0 ? (
+            <EmptyState title={t("pending.none")} />
+          ) : (
+            <ul className="space-y-2">
+              {overview.pendingActions.map((action) => (
+                <li key={action.id}>
+                  <Link
+                    href={action.href}
+                    className="flex min-h-11 items-center rounded-md border border-line px-3 py-2 text-brand underline underline-offset-2 hover:bg-surface-2"
+                  >
+                    {t(action.labelKey, action.date ? { ...action.vars, date: formatDate(action.date, locale) } : action.vars)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
 
       <section aria-labelledby="children-heading">
         <h2 id="children-heading" className="mb-3 text-lg font-semibold text-ink">
@@ -119,6 +134,16 @@ export default async function ParentDashboardPage() {
                       {dateTime(event.startsAt)}
                       {event.location ? ` · ${event.location}` : ""}
                     </p>
+                    {event.audience === "all" || event.audience === "parents" ? (
+                      <p className="mt-1">
+                        <AddToCalendarLink
+                          kind="event"
+                          id={event.id}
+                          label={t("calendar.add")}
+                          itemTitle={event.title}
+                        />
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

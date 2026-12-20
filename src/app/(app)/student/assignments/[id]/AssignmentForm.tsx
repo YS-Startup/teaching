@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
-import type { Question } from "@/lib/types";
+import { Field, describedBy } from "@/components/ui/Field";
+import { AI_USE_NOTE_MAX, type Question } from "@/lib/types";
 
 /** Answer the questions and turn the work in once. */
 export function AssignmentForm({
@@ -18,18 +19,26 @@ export function AssignmentForm({
   const { t } = useLanguage();
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [aiUseNote, setAiUseNote] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    // The same rule the server applies: at most 500 characters once trimmed, counted in code points.
+    if ([...aiUseNote.trim()].length > AI_USE_NOTE_MAX) {
+      setNoteError(t("aiUse.tooLong", { count: AI_USE_NOTE_MAX }));
+      return;
+    }
+    setNoteError(null);
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(`/api/student/assignments/${assignmentId}/submit`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers, aiUseNote }),
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
@@ -86,6 +95,25 @@ export function AssignmentForm({
           )}
         </fieldset>
       ))}
+      <Field
+        label={t("aiUse.label")}
+        htmlFor="ai-use-note"
+        hint={t("aiUse.hint")}
+        error={noteError ?? undefined}
+      >
+        <textarea
+          id="ai-use-note"
+          rows={3}
+          value={aiUseNote}
+          onChange={(event) => {
+            setAiUseNote(event.target.value);
+            setNoteError(null);
+          }}
+          aria-invalid={noteError ? true : undefined}
+          aria-describedby={describedBy("ai-use-note", t("aiUse.hint"), noteError ?? undefined)}
+          className={inputClasses}
+        />
+      </Field>
       {error ? <Banner tone="critical" role="alert">{error}</Banner> : null}
       <Button type="submit" disabled={busy} aria-busy={busy}>
         {t("student.turnIn")}

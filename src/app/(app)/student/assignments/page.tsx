@@ -6,6 +6,7 @@ import { listStudentAssignments, type StudentAssignmentView } from "@/lib/servic
 import { score, shortDate } from "@/lib/format";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
 
 function group(items: StudentAssignmentView[], status: StudentAssignmentView["status"]): StudentAssignmentView[] {
   return items.filter((item) => item.status === status);
@@ -42,10 +43,10 @@ export default async function StudentAssignmentsPage() {
                 />
                 <ul className="space-y-2">
                   {section.items.map((assignment) => (
-                    <li key={assignment.id}>
+                    <li key={assignment.id} className="rounded-md border border-line px-3 py-2">
                       <Link
                         href={`/student/assignments/${assignment.id}`}
-                        className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-md border border-line px-3 py-2 hover:bg-surface-2"
+                        className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-md hover:bg-surface-2"
                       >
                         <span className="min-w-0">
                           <span className="block font-medium text-ink">{assignment.title}</span>
@@ -59,6 +60,16 @@ export default async function StudentAssignmentsPage() {
                           <ChevronRight aria-hidden="true" className="h-5 w-5 text-ink-2" />
                         </span>
                       </Link>
+                      {assignment.status === "assigned" ? (
+                        <p className="mt-1">
+                          <AddToCalendarLink
+                            kind="assignment"
+                            id={assignment.id}
+                            label={t("calendar.add")}
+                            itemTitle={assignment.title}
+                          />
+                        </p>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

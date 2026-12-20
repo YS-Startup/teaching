@@ -105,11 +105,11 @@ Actions are pinned to commit SHAs; Dependabot keeps the pins and the npm depende
 ```
 docs/            research, requirements, architecture, design system, testing, safety and privacy
 src/app/         pages (App Router) and API route handlers
-src/components/  UI kit, charts, shell, tutor and message components
+src/components/  UI kit, charts, shell, tutor, message, calendar and form components
 src/lib/ai/      safety classifier, guardrails, hint ladder, tools, providers (offline and Claude)
 src/lib/auth/    passwords, session tokens, access control
 src/lib/db/      schema, connection, seeded demo school
-src/lib/domain/  attendance, grades, early warning (pure functions)
+src/lib/domain/  attendance, grades, early warning, calendar (pure functions)
 src/lib/i18n/    English, Spanish and Chinese dictionaries
 src/lib/services/use-case functions shared by pages and API routes
 src/tests/       unit and integration tests

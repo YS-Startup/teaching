@@ -10,6 +10,7 @@ import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { Banner } from "@/components/ui/Banner";
 import { StatGrid, StatTile } from "@/components/ui/StatTile";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { AddToCalendarLink, DownloadCalendarLink } from "@/components/calendar/CalendarLinks";
 import { MeterList } from "@/components/charts/RankedBars";
 
 export default async function StudentDashboardPage() {
@@ -20,7 +21,11 @@ export default async function StudentDashboardPage() {
 
   return (
     <>
-      <PageHeader title={t("student.hello", { name: firstName })} description={t("student.title")} />
+      <PageHeader
+        title={t("student.hello", { name: firstName })}
+        description={t("student.title")}
+        action={<DownloadCalendarLink label={t("calendar.all")} />}
+      />
 
       {!overview.tutorAccess.allowed && overview.tutorAccess.reason ? (
         <Banner tone="warn" className="mb-6">
@@ -58,10 +63,10 @@ export default async function StudentDashboardPage() {
             ) : (
               <ul className="space-y-2">
                 {overview.dueSoon.map((assignment) => (
-                  <li key={assignment.id}>
+                  <li key={assignment.id} className="rounded-md border border-line px-3 py-2">
                     <Link
                       href={`/student/assignments/${assignment.id}`}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-line px-3 py-2 hover:bg-surface-2"
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-md hover:bg-surface-2"
                     >
                       <span className="min-w-0">
                         <span className="block font-medium text-ink">{assignment.title}</span>
@@ -71,6 +76,14 @@ export default async function StudentDashboardPage() {
                       </span>
                       <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-ink-2" />
                     </Link>
+                    <p className="mt-1">
+                      <AddToCalendarLink
+                        kind="assignment"
+                        id={assignment.id}
+                        label={t("calendar.add")}
+                        itemTitle={assignment.title}
+                      />
+                    </p>
                   </li>
                 ))}
               </ul>

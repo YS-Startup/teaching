@@ -9,6 +9,26 @@ export function todayISO(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/**
+ * Today's calendar date in `timeZone` as YYYY-MM-DD; the server's date when the
+ * zone is unusable, so a bad school setting cannot break a page.
+ */
+export function todayInZone(timeZone: string, now: Date = new Date()): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    const get = (type: string) => formatted.find((part) => part.type === type)?.value ?? "";
+    const iso = `${get("year")}-${get("month")}-${get("day")}`;
+    return isIsoDate(iso) ? iso : todayISO(now);
+  } catch {
+    return todayISO(now);
+  }
+}
+
 function parts(iso: string): [number, number, number] {
   const [y, m, d] = iso.split("-").map(Number);
   return [y, m, d];

@@ -2,9 +2,11 @@ import { getDb, newId, nowIso } from "@/lib/db/connection";
 import { addDays, isIsoDate, todayISO } from "@/lib/domain/dates";
 import type { AttendanceRecord, AttendanceSummary } from "@/lib/domain/attendance";
 import { listFamilyAnnouncements, listEvents, type AnnouncementView, type EventView } from "./announcements";
+import { listFormsForParent } from "./forms";
 import { getStudentSignals } from "./signals";
 import { getConsent } from "./tutor";
-import type { AttendanceStatus, FeedbackStatus, SubmissionStatus, User } from "@/lib/types";
+import type { DictKey } from "@/lib/i18n/translate";
+import { requiresConsent, type AttendanceStatus, type FeedbackStatus, type SubmissionStatus, type User } from "@/lib/types";
 
 export class ParentError extends Error {
   constructor(
@@ -48,6 +50,16 @@ export interface ChildSummary {
   consent: "granted" | "revoked" | "none";
 }
 
+export interface PendingAction {
+  id: string;
+  kind: "message" | "form" | "absence" | "consent";
+  href: string;
+  labelKey: DictKey;
+  vars?: Record<string, string | number>;
+  /** An ISO date the page formats in the language it is rendering, for labels that carry one. */
+  date?: string;
+}
+
 export interface ParentOverview {
   parent: { id: string; name: string; locale: string };
   children: ChildSummary[];
@@ -55,6 +67,8 @@ export interface ParentOverview {
   events: EventView[];
   unreadMessages: number;
   pendingAbsenceReports: number;
+  /** Everything this family is waiting to do, each item a link to where it is done. */
+  pendingActions: PendingAction[];
 }
 
 export function getParentOverview(parent: User): ParentOverview {
@@ -119,7 +133,77 @@ export function getParentOverview(parent: User): ParentOverview {
     events: listEvents(parent.schoolId, 5),
     unreadMessages: unread.n,
     pendingAbsenceReports: pending.n,
+    pendingActions: pendingActionsFor(parent, children),
   };
+}
+
+/**
+ * What this family is waiting to do: forms to sign, a consent decision still
+ * to be made, absence reports the office has not confirmed, and unread
+ * messages. Nothing here is a judgement about a child; it is a to-do list.
+ */
+function pendingActionsFor(parent: User, children: ChildSummary[]): PendingAction[] {
+  const db = getDb();
+  const actions: PendingAction[] = [];
+
+  for (const entry of listFormsForParent(parent)) {
+    if (entry.responded) continue;
+    actions.push({
+      id: `form_${entry.formId}_${entry.studentId}`,
+      kind: "form",
+      href: `/parent/forms/${entry.formId}?studentId=${entry.studentId}`,
+      labelKey: "pending.form",
+      vars: { title: entry.title, child: entry.studentName },
+    });
+  }
+
+  for (const child of children) {
+    if (requiresConsent(child.gradeLevel) && child.consent === "none") {
+      actions.push({
+        id: `consent_${child.id}`,
+        kind: "consent",
+        href: `/parent/children/${child.id}`,
+        labelKey: "pending.consent",
+        vars: { child: child.name },
+      });
+    }
+  }
+
+  const absences = db
+    .prepare(
+      `SELECT ar.id, ar.date, ar.student_id, u.name AS student_name
+       FROM absence_reports ar
+       JOIN guardian_links g ON g.student_id = ar.student_id
+       JOIN users u ON u.id = ar.student_id
+       WHERE g.parent_id = ? AND ar.status = 'pending' ORDER BY ar.date DESC`,
+    )
+    .all(parent.id) as unknown as { id: string; date: string; student_id: string; student_name: string }[];
+  for (const report of absences) {
+    actions.push({
+      id: `absence_${report.id}`,
+      kind: "absence",
+      href: `/parent/children/${report.student_id}`,
+      labelKey: "pending.absence",
+      vars: { child: report.student_name },
+      date: report.date,
+    });
+  }
+
+  // Unread messages are one item, however many there are, so the list stays short.
+  const unread = db
+    .prepare("SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ? AND read_at IS NULL")
+    .get(parent.id) as { n: number };
+  if (unread.n > 0) {
+    actions.push({
+      id: "messages",
+      kind: "message",
+      href: "/parent/messages",
+      labelKey: "pending.messages",
+      vars: { count: unread.n },
+    });
+  }
+
+  return actions;
 }
 
 export interface ChildDetail {
@@ -135,6 +219,8 @@ export interface ChildDetail {
     maxScore: number | null;
     feedback: string | null;
     feedbackStatus: FeedbackStatus;
+    /** The child's own statement of where and how AI was used. */
+    aiUseNote: string | null;
   }[];
   tutor: {
     minutes7d: number;
@@ -171,7 +257,7 @@ export function getChildDetail(parentId: string, studentId: string): ChildDetail
     .all(studentId) as unknown as { date: string; status: AttendanceStatus }[];
   const assignments = db
     .prepare(
-      `SELECT a.id, a.title, a.subject, a.due_date, s.status, s.score, s.max_score, s.feedback, s.feedback_status
+      `SELECT a.id, a.title, a.subject, a.due_date, s.status, s.score, s.max_score, s.feedback, s.feedback_status, s.ai_use_note
        FROM submissions s JOIN assignments a ON a.id = s.assignment_id
        WHERE s.student_id = ? AND a.status = 'published' ORDER BY a.due_date DESC`,
     )
@@ -185,6 +271,7 @@ export function getChildDetail(parentId: string, studentId: string): ChildDetail
     max_score: number | null;
     feedback: string | null;
     feedback_status: FeedbackStatus;
+    ai_use_note: string | null;
   }[];
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const stats = db
@@ -230,6 +317,7 @@ export function getChildDetail(parentId: string, studentId: string): ChildDetail
       // Families see only what the teacher approved.
       feedback: row.feedback_status === "approved" ? row.feedback : null,
       feedbackStatus: row.feedback_status,
+      aiUseNote: row.ai_use_note,
     })),
     tutor: {
       minutes7d: Math.round(stats.seconds / 60),

@@ -87,6 +87,7 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   answer. It does not contain email addresses, dates of birth, addresses, attendance, grades or
   the student's full name.
 - Personal information detected in a message is replaced with a placeholder before storage.
+- The substitute hand-off a teacher prints for a class carries the roster's names, the study partner's instructions and the work still due. It has no grades, attendance, behaviour or contact details, but it is still a record of students and must be handled as one.
 - The platform stores tutor transcripts for the number of days in the policy (default 365). A
   nightly purge job is **Later**; the retention setting is stored and displayed now.
 - Student work and transcripts are never used to train models. With the Claude provider, the
@@ -101,6 +102,10 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   does, and how to turn it off.
 - Every AI-generated or AI-assisted item is labelled in the interface: lesson drafts, feedback
   drafts, machine translations, announcements.
+- A student may state, with each piece of work, whether and how they used AI. The statement is
+  shown to the teacher while grading and to the family on the child's page.
+- The AI information page lists the tools the school has approved, what each is for and what data
+  it receives. The platform keeps the register; the school decides what goes on it.
 - A parent may ask for a child's records, and for corrections, through the school. The platform
   does not yet provide a self-service export.
 
@@ -120,6 +125,10 @@ the log by feature and status. Safety alerts are kept separately with their hand
   special education, free or reduced-price meals) so that a disproportionate effect is visible.
 - The risk level is an input to a person's decision. The platform never assigns a grade, a tier
   or a consequence on its own.
+- When an educator decides not to act on a flag, the decision and its reason are recorded with
+  the level and factors at that moment. The dashboard counts students reviewed with no action by
+  program group, so a disproportionate pattern is visible. Group membership is an input to
+  neither the flag nor the review.
 
 ## 9. Demo data and production
 
@@ -133,11 +142,13 @@ no accounts; creating the first administrator is not built yet. The container im
 - No human-reviewed classifier beyond the pattern rules.
 - No detection of night-time use or of a student who keeps trying not to end a session.
 - No periodic privacy notice for students; the notice appears at the start of each session.
-- No inventory of approved AI tools; the school has one approved-use statement.
 - No way for a student to ask for a second human review of feedback. All feedback is teacher-approved first.
-- No record when staff decide not to act on an early-warning flag.
 - No red-team suite as a running test set.
 - No transcript purge job.
 - No self-service record export or correction workflow.
 - No automated check for biased feedback across student groups.
 - Single-school deployment with no per-class data sharing rules beyond role checks.
+- The approved-tool register is a list the school maintains. The platform does not detect a tool
+  in use that is not on it.
+- A form and its signed responses are shown in the language staff wrote them in. Families can
+  ask for an explanation in their own language, but there is no translated form.

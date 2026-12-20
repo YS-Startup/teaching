@@ -836,6 +836,27 @@ function seed(db: DatabaseSync): void {
     }
   }
 
+  // AI-use statements on a few submissions: one saying none was used, one describing real use,
+  // and one on work that is still waiting for the demo teacher to grade.
+  const setAiUseNote = db.prepare("UPDATE submissions SET ai_use_note = ? WHERE id = ?");
+  setAiUseNote.run("None. I worked it out on my own.", "sub_asg_frac_equiv_stu_maya");
+  setAiUseNote.run(
+    "I asked the study partner what a producer is, then wrote the answers in my own words.",
+    "sub_asg_eco_vocab_stu_maya",
+  );
+  const waiting = db
+    .prepare(
+      `SELECT s.id FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       JOIN classes c ON c.id = a.class_id
+       WHERE s.status = 'submitted' AND c.teacher_id = ?
+       ORDER BY s.id LIMIT 1`,
+    )
+    .get(TEACHERS[0].id) as { id: string } | undefined;
+  if (waiting) {
+    setAiUseNote.run("I used a chatbot to check my spelling after I had finished the answers.", waiting.id);
+  }
+
   // Tutor spaces
   for (const space of SPACES) {
     const cls = CLASSES.find((item) => item.id === space.classId)!;
@@ -1252,6 +1273,129 @@ function seed(db: DatabaseSync): void {
     LEADER.id,
     isoAgo(20),
     isoAgo(5),
+  );
+
+  // Approved-tool inventory: generic, fictional tools, no real vendors.
+  const insertTool = db.prepare(
+    "INSERT INTO approved_tools (id, school_id, name, purpose, data_shared, vendor_url, status, notes, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+  insertTool.run(
+    "tool_seed_hints",
+    SCHOOL_ID,
+    "Homework Hint Bot",
+    "Gives students hints on practice questions inside a topic a teacher has set.",
+    "The question, the grade level and the student's first name.",
+    null,
+    "approved",
+    "Reviewed by the teaching team. Hints only, never a full answer.",
+    LEADER.id,
+    isoAgo(60),
+    isoAgo(20),
+  );
+  insertTool.run(
+    "tool_seed_reading",
+    SCHOOL_ID,
+    "Reading Level Checker",
+    "Estimates a reading level from a short piece of student writing.",
+    "The writing sample.",
+    "https://example.com/reading-level-checker",
+    "under_review",
+    "Waiting for the vendor's answer on how long writing samples are kept.",
+    LEADER.id,
+    isoAgo(30),
+    isoAgo(6),
+  );
+  insertTool.run(
+    "tool_seed_cards",
+    SCHOOL_ID,
+    "Flashcard Maker",
+    "Turned class notes into flashcards.",
+    "The notes a student pasted in.",
+    null,
+    "retired",
+    "Replaced by the built-in study partner.",
+    LEADER.id,
+    isoAgo(90),
+    isoAgo(45),
+  );
+
+  // Early-warning review record: one flag a person looked at and decided not to act on.
+  // The level and factors are the snapshot taken when the review was recorded.
+  db.prepare(
+    "INSERT INTO early_warning_reviews (id, school_id, student_id, reviewer_id, decision, reason, level_at_review, factors_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(
+    "ewr_seed_chloe",
+    SCHOOL_ID,
+    "stu_chloe",
+    LEADER.id,
+    "no_action",
+    "The absences followed an illness and the office has the medical note. Attendance has recovered, so no support plan yet.",
+    "watch",
+    JSON.stringify([
+      {
+        id: "chronic_absence",
+        label: "Chronic absence",
+        detail: "Missed 13% of school days, above the 10% threshold.",
+        weight: 3,
+      },
+    ]),
+    isoAgo(4),
+  );
+
+  // Forms: a permission slip the whole school has been asked to sign, and a
+  // class form the demo teacher is still drafting.
+  const insertForm = db.prepare(
+    "INSERT INTO forms (id, school_id, title, description, audience, grade_level, class_id, due_date, fields_json, status, created_by, created_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+  insertForm.run(
+    "form_seed_trip",
+    SCHOOL_ID,
+    "Field trip to the science museum",
+    "Classes visit the science museum next month. Please give an emergency phone number and confirm that your child may take part.",
+    "school",
+    null,
+    null,
+    addDays(today, 7),
+    JSON.stringify([
+      { id: "f1", label: "Emergency phone number", type: "text", required: true },
+      { id: "f2", label: "I give permission for my child to take part in this trip.", type: "checkbox", required: true },
+    ]),
+    "published",
+    LEADER.id,
+    isoAgo(5),
+    isoAgo(5),
+  );
+  insertForm.run(
+    "form_seed_class",
+    SCHOOL_ID,
+    "Maths games afternoon",
+    "We will use classroom tablets for maths games. Please tell us whether your child may use one.",
+    "class",
+    null,
+    "cls_g5math",
+    addDays(today, 10),
+    JSON.stringify([
+      { id: "f1", label: "May your child use a classroom tablet?", type: "checkbox", required: true },
+      { id: "f2", label: "Anything we should know?", type: "text", required: false },
+    ]),
+    "draft",
+    TEACHERS[0].id,
+    isoAgo(1),
+    null,
+  );
+
+  // One family other than the demo family has already signed the trip slip, so
+  // the demo parent still has a form to sign.
+  db.prepare(
+    "INSERT INTO form_responses (id, form_id, student_id, parent_id, answers_json, signed_name, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(
+    "fres_seed_sofia",
+    "form_seed_trip",
+    "stu_sofia",
+    "par_rosa",
+    JSON.stringify({ f1: "555-0142", f2: true }),
+    "Rosa Martinez",
+    isoAgo(2),
   );
 
   // AI literacy progress

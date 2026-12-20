@@ -11,7 +11,8 @@ test.describe("parent", () => {
     await page.getByLabel("Idioma").selectOption("en");
     await expect(page.getByRole("heading", { name: "Your family" })).toBeVisible();
 
-    await page.getByRole("link", { name: /Maya Lin/ }).click();
+    // The child's card, not the pending action that names the child too.
+    await page.getByRole("link", { name: /^Maya Lin/ }).click();
     await expect(page.getByRole("heading", { name: "Maya Lin" })).toBeVisible();
     await expect(page.getByText("Last 20 school days")).toBeVisible();
   });
@@ -70,5 +71,14 @@ test.describe("parent", () => {
     await page.getByLabel("Message (required)").fill("Thank you. We will practise at the weekend.");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByText("Thank you. We will practise at the weekend.")).toBeVisible();
+  });
+
+  test("sees which AI tools the school has approved", async ({ page }) => {
+    await signIn(page, "parent");
+    await page.goto("/parent/ai-info");
+    await expect(page.getByRole("cell", { name: /Homework Hint Bot/ })).toBeVisible();
+    // A tool still under review, and one that was retired, are not on the family's list.
+    await expect(page.getByText("Reading Level Checker")).toHaveCount(0);
+    await expect(page.getByText("Flashcard Maker")).toHaveCount(0);
   });
 });

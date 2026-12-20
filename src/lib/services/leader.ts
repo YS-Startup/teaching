@@ -2,6 +2,7 @@ import { getDb, newId, nowIso } from "@/lib/db/connection";
 import { formatDate } from "@/lib/domain/dates";
 import { getSchool } from "./school";
 import { getSchoolSignals, type StudentSignals } from "./signals";
+import { latestReviewByStudent, type ReviewView } from "./governance";
 import type { RiskFactor } from "@/lib/domain/early-warning";
 import type {
   AlertCategory,
@@ -35,6 +36,8 @@ export interface EarlyWarningRow {
   averagePct: number | null;
   behaviorIncidents: number;
   intervention: { id: string; tier: number; goal: string; strategy: string; status: string } | null;
+  /** What a person last decided about this flag, with the reason. */
+  latestReview: ReviewView | null;
 }
 
 function activeIntervention(studentId: string): EarlyWarningRow["intervention"] {
@@ -48,7 +51,7 @@ function activeIntervention(studentId: string): EarlyWarningRow["intervention"] 
   return row ? { id: row.id, tier: row.tier, goal: row.goal, strategy: row.strategy, status: row.status } : null;
 }
 
-function toWarningRow(signal: StudentSignals): EarlyWarningRow {
+function toWarningRow(signal: StudentSignals, latestReview: ReviewView | null): EarlyWarningRow {
   return {
     studentId: signal.studentId,
     name: signal.name,
@@ -62,14 +65,16 @@ function toWarningRow(signal: StudentSignals): EarlyWarningRow {
     averagePct: signal.averagePct,
     behaviorIncidents: signal.behaviorIncidents,
     intervention: activeIntervention(signal.studentId),
+    latestReview,
   };
 }
 
 /** Students on watch or concern, most urgent first. */
 export function getEarlyWarning(schoolId: string): EarlyWarningRow[] {
   const order: Record<RiskLevel, number> = { concern: 0, watch: 1, on_track: 2 };
+  const reviews = latestReviewByStudent(schoolId);
   return getSchoolSignals(schoolId)
-    .map(toWarningRow)
+    .map((signal) => toWarningRow(signal, reviews.get(signal.studentId) ?? null))
     .filter((row) => row.level !== "on_track")
     .sort((a, b) => order[a.level] - order[b.level] || b.score - a.score || a.name.localeCompare(b.name));
 }
@@ -275,6 +280,8 @@ export interface EquityRow {
   attendanceRate: number;
   chronicAbsenceRate: number;
   concernRate: number;
+  /** Students in the group whose latest early-warning review was "no action". */
+  reviewedNoAction: number;
 }
 
 export interface GradeRow {
@@ -308,6 +315,8 @@ export interface LeaderOverview {
   aiUse: { feature: string; count: number }[];
   alerts: { open: number; highOpen: number; lowOpen: number; acknowledged: number };
   interventions: { active: number; studentsCovered: number };
+  /** Students by what their latest early-warning review decided. */
+  reviews: { noAction: number; actionTaken: number };
 }
 
 function rate(numerator: number, denominator: number): number {
@@ -354,6 +363,11 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
     .prepare("SELECT DISTINCT group_name FROM student_groups ORDER BY group_name")
     .all() as unknown as { group_name: string }[];
   const byId = new Map(signals.map((signal) => [signal.studentId, signal]));
+  // Group membership is counted here only so a leader can see whether "no
+  // action" decisions fall unevenly. It is never an input to a flag or a decision.
+  const latestReviews = latestReviewByStudent(schoolId);
+  const reviewedNoAction = (students: StudentSignals[]): number =>
+    students.filter((item) => latestReviews.get(item.studentId)?.decision === "no_action").length;
   const equity: EquityRow[] = [
     {
       group: "All students",
@@ -361,6 +375,7 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
       attendanceRate: rate(attendedDays, totalDays),
       chronicAbsenceRate: rate(chronicallyAbsent, signals.length),
       concernRate: rate(signals.filter((item) => item.risk.level === "concern").length, signals.length),
+      reviewedNoAction: reviewedNoAction(signals),
     },
     ...groupRows.map((group) => {
       const members = db
@@ -384,9 +399,16 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
           memberSignals.filter((item) => item.risk.level === "concern").length,
           memberSignals.length,
         ),
+        reviewedNoAction: reviewedNoAction(memberSignals),
       };
     }),
   ];
+
+  const reviewDecisions = [...latestReviews.values()];
+  const reviews = {
+    noAction: reviewDecisions.filter((review) => review.decision === "no_action").length,
+    actionTaken: reviewDecisions.filter((review) => review.decision === "action_taken").length,
+  };
 
   const gradesMap = new Map<number, StudentSignals[]>();
   for (const signal of signals) {
@@ -480,5 +502,6 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
       acknowledged: alerts.acknowledged ?? 0,
     },
     interventions: { active: interventions.active, studentsCovered: interventions.students },
+    reviews,
   };
 }

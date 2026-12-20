@@ -21,7 +21,7 @@ export interface EventView {
   audience: string;
 }
 
-function audienceFor(role: Role): Audience {
+export function audienceFor(role: Role): Audience {
   if (role === "parent") return "parents";
   if (role === "teacher") return "teachers";
   if (role === "student") return "students";

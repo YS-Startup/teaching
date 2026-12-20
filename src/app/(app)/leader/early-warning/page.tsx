@@ -1,10 +1,11 @@
 import { requirePageUser } from "@/lib/auth/server";
 import { getPageContext } from "@/lib/page-context";
 import { getEarlyWarning } from "@/lib/services/leader";
-import { pct } from "@/lib/format";
+import { dateTime, pct } from "@/lib/format";
 import { Card, EmptyState, PageHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { InterventionForm } from "./InterventionForm";
+import { ReviewForm } from "./ReviewForm";
 
 export default async function LeaderEarlyWarningPage() {
   const user = await requirePageUser(["leader"]);
@@ -67,6 +68,32 @@ export default async function LeaderEarlyWarningPage() {
                     initial={student.intervention}
                   />
                 </details>
+
+                <div className="mt-3 border-t border-line pt-3">
+                  <h3 className="text-sm font-medium text-ink">{t("review.latest")}</h3>
+                  {student.latestReview ? (
+                    <div className="mt-1 space-y-1">
+                      <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                        <StatusBadge status={student.latestReview.decision} />
+                        <span>{t("review.levelAtReview")}</span>
+                        <StatusBadge status={student.latestReview.levelAtReview} />
+                      </p>
+                      <p className="text-sm text-ink">{student.latestReview.reason}</p>
+                      <p className="text-sm text-ink-2">
+                        {t("review.by", {
+                          name: student.latestReview.reviewerName,
+                          date: dateTime(student.latestReview.createdAt),
+                        })}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-sm text-ink-2">{t("review.none")}</p>
+                  )}
+                  <details className="mt-3 rounded-md border border-line p-3">
+                    <summary className="cursor-pointer text-sm font-medium text-brand">{t("review.record")}</summary>
+                    <ReviewForm studentId={student.studentId} />
+                  </details>
+                </div>
               </Card>
             </li>
           ))}

@@ -332,10 +332,11 @@ detail was not read for this project.
 - The teacher's override of the hard time limit, with a recorded reason, is now implemented
   (`POST /api/tutor/sessions/[id]/extend`).
 - The message-clarity tool now says when a draft is over 150 words.
-- The gaps the pass exposed are listed in [06-ai-safety-and-privacy.md](./06-ai-safety-and-privacy.md) §9:
-  no periodic learner privacy notice, no detection of night-time use or reluctance to end a session, no
-  approved-tool inventory, no way for a student to ask for a second human review of feedback, and no record
-  of staff overriding an early-warning flag.
+- The gaps the pass exposed are listed in [06-ai-safety-and-privacy.md](./06-ai-safety-and-privacy.md) §10:
+  no periodic learner privacy notice, no detection of night-time use or reluctance to end a session, and
+  no way for a student to ask for a second human review of feedback. Two gaps named then are now built:
+  the approved-tool inventory and the record of staff decisions about early-warning flags
+  ([02-prd.md](./02-prd.md), L7 and L8).
 
 ## What we are not claiming
 

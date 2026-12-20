@@ -9,6 +9,7 @@ import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { StatGrid, StatTile } from "@/components/ui/StatTile";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AttendanceStrip } from "@/components/charts/AttendanceStrip";
+import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
 import { AbsenceForm } from "./AbsenceForm";
 import { ExplainButton } from "@/components/parent/ExplainButton";
 import { ConsentSwitch } from "../../ConsentSwitch";
@@ -105,6 +106,22 @@ export default async function ParentChildPage({ params }: { params: Promise<{ id
                     </div>
                     <StatusBadge status={assignment.status} />
                   </div>
+                  {assignment.status === "assigned" ? (
+                    <p className="mt-2">
+                      <AddToCalendarLink
+                        kind="assignment"
+                        id={assignment.id}
+                        label={t("calendar.add")}
+                        itemTitle={assignment.title}
+                      />
+                    </p>
+                  ) : null}
+                  {assignment.aiUseNote ? (
+                    <div className="mt-2 border-t border-line pt-2">
+                      <p className="text-sm font-medium text-ink">{t("aiUse.statement")}</p>
+                      <p className="mt-1 text-sm text-ink-2">{assignment.aiUseNote}</p>
+                    </div>
+                  ) : null}
                   {assignment.feedback ? (
                     <div className="mt-2 border-t border-line pt-2">
                       <p className="text-sm font-medium text-ink">{t("feedback.label")}</p>

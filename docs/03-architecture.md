@@ -28,14 +28,16 @@ src/
     ui/                     # Button, Card, StatTile, StatusBadge, DataList, Field, …
     charts/                 # LineChart, RankedBars, SegmentedBar, MeterList (SVG, no library)
     shell/                  # AppShell, Sidebar, BottomNav, TopBar, SkipLink
-    tutor/  grading/  …
+    tutor/  messages/  calendar/  forms/  …
   lib/
     ai/                     # provider interface, safety, guardrails, scaffold, session, tools
     auth/                   # password, session token, current user, RBAC
     db/                     # connection, schema, seed
-    domain/                 # attendance, grades, early warning (pure functions)
+    domain/                 # attendance, grades, early warning, calendar (pure functions)
     i18n/                   # dictionaries and translator
     services/               # use-case functions shared by pages and API routes
+                            # (school, student, teacher, parent, leader, tutor, messages,
+                            #  announcements, signals, forms, governance, calendar)
   tests/
     unit/  integration/     # Vitest
 e2e/                        # Playwright
@@ -63,7 +65,7 @@ added later. Main entities carry a `sourced_id` column for an external system's 
 | `guardian_links` | Parent to child | `relationship`, `is_primary` |
 | `student_groups` | Program membership for equity views | `group_name` (ELL, SPED, FRPL) |
 | `assignments` | Work set by a teacher | `status` (draft, published), `questions_json`, `rubric_json`, `ai_generated` |
-| `submissions` | A student's work | `answers_json`, `status`, `score`, `feedback`, `feedback_status` (none, draft, approved), `ai_draft`, `graded_by` |
+| `submissions` | A student's work | `answers_json`, `status`, `score`, `feedback`, `feedback_status` (none, draft, approved), `ai_draft`, `graded_by`, `ai_use_note` |
 | `tutor_spaces` | Teacher-configured AI space | `topic`, `instructions`, `guardrails_json`, `time_limit_minutes`, `active` |
 | `tutor_sessions` | One student's session in a space | `status`, `message_count`, `offload_attempts`, `help_requested`, `duration_seconds` |
 | `tutor_messages` | Transcript | `role` (student, tutor, teacher, system), `content`, `meta_json` |
@@ -78,6 +80,10 @@ added later. Main entities carry a `sourced_id` column for an external system's 
 | `behavior_incidents` | Behaviour incidents this term | `date`, `description`, `recorded_by` |
 | `absence_reports` | Parent-reported absences | `date`, `reason`, `status` |
 | `ai_literacy_progress` | Completed lessons | (`student_id`, `lesson_id`) |
+| `forms` | A permission slip or other form | `audience` (school, grade, class), `grade_level`, `class_id`, `due_date`, `fields_json`, `status` (draft, published, closed) |
+| `form_responses` | A parent's signed response | (`form_id`, `student_id`, `parent_id`) unique, `answers_json`, `signed_name`, `signed_at` |
+| `approved_tools` | Inventory of AI tools the school has approved | `purpose`, `data_shared`, `status` (approved, under_review, retired), `notes` (staff only) |
+| `early_warning_reviews` | An educator's decision about a flag | `decision` (no_action, action_taken), `reason`, `level_at_review`, `factors_json` |
 
 Rules enforced in code and tests:
 
@@ -89,6 +95,12 @@ Rules enforced in code and tests:
   the space's class, and (for students under 13) consent for `ai_tutor` is granted.
 - A parent can only read records for students linked in `guardian_links`.
 - A teacher can only read classes they teach. A leader can read the whole school.
+- A parent can only read a form addressed to a linked child, and only their own response.
+- A teacher can only manage forms they created; a leader can manage every form in the school.
+- A signed response is never deleted. Signing again replaces it while the form is open.
+- An early-warning review stores the level and factors at the time of the decision. Program group is never an input.
+- The substitute hand-off carries no risk, attendance, behaviour, grade or contact data.
+- A leader or teacher may record an early-warning review or a support plan for any student in the school, as an educator's decision; only a leader can read the early-warning list and the review record.
 
 ## 4. Authentication and access
 
@@ -175,7 +187,8 @@ a safe reply.
 ## 6. API surface
 
 All routes return JSON. Authentication is by session cookie. Errors use
-`{ error: { code, message } }`.
+`{ error: { code, message } }`. Two routes return files instead: `/api/calendar`
+(`text/calendar`) and `/api/forms/[id]/export` (`text/csv`).
 
 | Method and path | Roles | Purpose |
 |---|---|---|
@@ -185,7 +198,7 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `PATCH /api/auth/me` | any | Save the interface language |
 | `GET /api/student/overview` | student | Dashboard data |
 | `GET /api/student/assignments` | student | Assignments with status |
-| `POST /api/student/assignments/[id]/submit` | student | Submit answers |
+| `POST /api/student/assignments/[id]/submit` | student | Submit answers, with an optional AI-use statement |
 | `GET /api/student/spaces` | student | Spaces available to the student |
 | `POST /api/student/literacy` | student | Answer an AI literacy check |
 | `POST /api/tutor/sessions` | student | Start a session |
@@ -215,13 +228,29 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `POST /api/messages/[id]/read` | teacher, parent, leader | Mark a message read |
 | `GET /api/leader/overview` | leader | Dashboard data |
 | `GET /api/leader/early-warning` | leader | Risk list with factors |
-| `POST /api/leader/interventions` | leader | Create or update an intervention |
+| `POST /api/leader/interventions` | leader, teacher | Create or update an intervention |
+| `PATCH /api/leader/interventions` | leader, teacher | Set a support plan's status |
 | `GET /api/leader/safety` | leader | Alerts |
 | `PATCH /api/leader/safety/[id]` | leader | Acknowledge or resolve |
 | `GET /api/leader/policy` | leader | Policy and audit log |
 | `PATCH /api/leader/policy` | leader | Update policy |
 | `POST /api/leader/announcements` | leader | Publish an announcement |
 | `POST /api/leader/ai/announcement` | leader | Draft an announcement |
+| `GET /api/calendar` | any | Calendar file for the caller; `?event=` or `?assignment=` for one item |
+| `GET /api/forms` | teacher, leader | Forms the caller manages, with completion counts |
+| `POST /api/forms` | teacher, leader | Create a form (teacher: own class; leader: school or grade) |
+| `GET /api/forms/[id]` | teacher, leader | Form, fields and completion by student |
+| `PATCH /api/forms/[id]` | teacher, leader | Publish, close or return to draft |
+| `POST /api/forms/[id]/remind` | teacher, leader | Message the families who have not responded |
+| `GET /api/forms/[id]/export` | teacher, leader | Responses as CSV |
+| `GET /api/parent/forms` | parent | Published forms for linked children |
+| `GET /api/parent/forms/[id]` | parent | One form for one child (`?studentId=` is required) |
+| `POST /api/parent/forms/[id]/respond` | parent | Sign and submit |
+| `GET /api/leader/tools` | leader | Approved-tool inventory (`?retired=1` includes retired tools) |
+| `POST /api/leader/tools` | leader | Add a tool |
+| `PATCH /api/leader/tools/[id]` | leader | Edit or retire a tool |
+| `GET /api/leader/early-warning/reviews` | leader | Review records |
+| `POST /api/leader/early-warning/reviews` | leader, teacher | Record a decision about a flag |
 | `GET /api/health` | public | Liveness and provider name |
 
 ## 7. Internationalisation
@@ -230,8 +259,9 @@ All routes return JSON. Authentication is by session cookie. Errors use
   `src/lib/i18n/dictionaries`. A user preference (`users.locale`) and a `bp_locale` cookie
   override the default.
 - Server Components read the locale once per request and pass a dictionary to client components.
-- Message translation is data, not interface: `messages.translated_body` stores the machine
-  translation next to the original, and the UI labels it as machine translation.
+- Message translation is data, not interface: `messages.translated_body` stores the translation next
+  to the original. The UI labels an AI translation as machine translation and a school-authored one
+  (a form reminder) as translated by the school.
 - Translated passages render with a `lang` attribute so screen readers switch voice.
 
 ## 8. Performance and operations
@@ -240,6 +270,10 @@ All routes return JSON. Authentication is by session cookie. Errors use
   the tutor chat, the grading editor, forms and charts.
 - SQLite runs in WAL mode with a 5-second busy timeout. Indexes cover the common lookups
   (submissions by student, attendance by student and date, sessions by space and status).
+- A write that spans several statements (a signed form response) runs in one transaction
+  (`withTransaction`).
+- Calendar files are generated by a pure function (`domain/calendar.ts`) from the school's
+  time zone; no library and no background job.
 - The tutor monitor polls every 10 seconds while open; the chat posts and waits for the reply.
 - `/api/health` reports the active provider and database status for a load balancer.
 - Logs are structured JSON lines to stdout. Audit rows are the durable record for AI actions.

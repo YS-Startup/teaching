@@ -44,7 +44,8 @@ test.describe("school leader", () => {
     await signIn(page, "leader");
     await page.goto("/leader/governance");
     await page.getByLabel("Default session limit (minutes)").fill("25");
-    await page.getByRole("button", { name: "Save" }).click();
+    // The policy's own Save, not the one beside each tool in the inventory.
+    await page.getByRole("region", { name: "AI policy" }).getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Policy saved.")).toBeVisible();
 
     await page.getByLabel("Feature", { exact: true }).selectOption("policy");
@@ -62,5 +63,39 @@ test.describe("school leader", () => {
     await page.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByRole("status")).toContainText("Published announcements");
     await expect(page.getByText("Sports day is on Friday.").first()).toBeVisible();
+  });
+
+  test("adds an AI tool to the inventory and retires it", async ({ page }) => {
+    await signIn(page, "leader");
+    await page.goto("/leader/governance");
+    await page.getByLabel("Tool name (required)").fill("Homework Helper Pilot");
+    await page.getByLabel("What it is for (required)").fill("Practice quizzes for grade 6 maths.");
+    await page.getByLabel("Data shared").fill("First name, grade, quiz answers");
+    await page.getByLabel("Internal notes").fill("Pilot with one class in the spring.");
+    await page.getByRole("button", { name: "Add a tool" }).click();
+    await expect(page.getByText("Tool added.")).toBeVisible();
+
+    const row = page.getByRole("row").filter({ hasText: "Homework Helper Pilot" });
+    await expect(row).toBeVisible();
+    await row.getByLabel("Change status").selectOption("retired");
+    // Choosing is not saving: nothing is written until Save.
+    await expect(row.getByText("Status saved.")).toHaveCount(0);
+    await row.getByRole("button", { name: "Save" }).click();
+    await expect(row.getByText("Status saved.")).toBeVisible();
+    // A retired tool leaves the list until the leader asks to see it.
+    await expect(row).toHaveCount(0);
+    await page.getByLabel("Show retired tools").check();
+    await expect(row).toBeVisible();
+  });
+
+  test("records a decision about a flagged student", async ({ page }) => {
+    await signIn(page, "leader");
+    await page.goto("/leader/early-warning");
+    const student = page.getByRole("main").getByRole("listitem").filter({ hasText: "Noah Kim" });
+    await student.getByText("Record a review").click();
+    await student.getByLabel("Reason for the decision (required)").fill("Called home; a support plan starts on Monday.");
+    await student.getByRole("button", { name: "Record decision" }).click();
+    await expect(student.getByText("Review recorded.")).toBeVisible();
+    await expect(student.getByText("Called home; a support plan starts on Monday.")).toBeVisible();
   });
 });

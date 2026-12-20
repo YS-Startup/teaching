@@ -35,11 +35,11 @@ Playwright uses the Chromium build already installed on this machine (revision 1
 | `session.test.ts` | Soft nudge near the limit; hard stop at the limit; the effective limit after a teacher's extension; duration accounting. |
 | `grades.test.ts` | Scoring of multiple-choice and short-answer items; mastery by subject; completion rate. |
 | `attendance.test.ts` | Attendance rate, chronic absence at more than 10% missed, consecutive absences, trend. |
-| `early-warning.test.ts` | Risk level and factor list for each combination of signals; an on-track student stays on track; every flag lists its reasons. |
 | `auth.test.ts` | Password hashing and verification; token signing, expiry and tampering. |
 | `i18n.test.ts` | Every key exists in all three dictionaries; interpolation; fallback to English. |
 | `demo-provider.test.ts` | Deterministic tutor replies per ladder state; each teacher tool returns the expected shape. |
 | `tools.test.ts` | Feedback drafts follow the rubric and the strengths-first structure; translation and plain-language output shape. |
+| `calendar.test.ts` | iCalendar output: text escaping, line folding (including multi-byte text), all-day end dates, wall-time-to-UTC conversion across daylight-saving changes, fallback for an unknown time zone. |
 
 ## 4. Integration tests (`src/tests/integration`)
 
@@ -52,7 +52,12 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `tutor.test.ts` | Consent gate for under-13 students; starting a session in an active space only; a normal turn advances the ladder; an answer-seeking turn is counted and not answered; personal information is redacted; a distress message creates a high-severity alert and returns the supportive reply without calling the provider; the hard time limit ends the session; a teacher extends the limit with a recorded reason; help request is recorded; a teacher can read the transcript and post a message. |
 | `teacher-workflow.test.ts` | Lesson-plan and quiz drafts are created and labelled; an assignment is published; a feedback draft is generated, edited, approved, and only then visible to the student; the audit log records each step. |
 | `parent.test.ts` | Overview lists only linked children; absence report is recorded; consent grant and revoke changes whether the child can start a tutor session; explain returns plain language; a message is translated and stored with the original. |
-| `leader.test.ts` | Overview metrics match the seeded data; early-warning list includes factors; interventions are created only by a person; safety alerts can be acknowledged and resolved; policy changes apply (grade availability, session limit); audit log filters. |
+| `leader.test.ts` | Overview metrics match the seeded data; early-warning list includes factors, and an on-track student stays on track; interventions are created only by a person; safety alerts can be acknowledged and resolved; policy changes apply (grade availability, session limit); audit log filters. |
+| `calendar.test.ts` | An unauthenticated request is refused; a student's and a parent's calendars hold their own items and no one else's; a single-item download for another family's assignment is refused; response headers. |
+| `forms.test.ts` | A teacher can create a form only for their own class and a leader for the school or a grade; a parent sees only published forms for linked children; reading or signing for another family's child is refused; required fields and the attestation are enforced; a closed form refuses a response; completion counts, reminders to non-responders only, CSV export with the formula-injection guard; the pending-actions list. |
+| `governance.test.ts` | Only a leader can add or change an approved tool, and families never see its notes; a leader or teacher can record an early-warning review with a reason, but not for an on-track student; the latest review appears with the flag and in the overview counts. |
+| `ai-use.test.ts` | The AI-use statement is stored with a submission, limited to 500 characters counted in code points, hidden before the work is turned in, and visible to the teacher and the linked parent. |
+| `handoff.test.ts` | A teacher gets the hand-off for their own class and not for another teacher's; the payload carries no risk, attendance, behaviour, grade, contact or answer-key data. |
 
 ## 5. End-to-end tests (`e2e`)
 
@@ -60,9 +65,11 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 |---|---|
 | `auth.spec.ts` | Sign in and sign out as each role; wrong password shows an error; a student visiting a teacher URL is redirected. |
 | `student.spec.ts` | Dashboard → open an assignment → answer and submit → see the score. Start a tutor session, receive a hint (not an answer) after an attempt, ask for help, end the session. |
-| `teacher.spec.ts` | Generate a quiz draft, publish it; open a submission, generate feedback, edit it, approve it; check the tutor monitor shows the session. |
-| `parent.spec.ts` | Switch language, read a child's page, send a message, toggle AI consent. |
-| `leader.spec.ts` | Read the dashboard, open early warning, create an intervention, acknowledge a safety alert, change a policy setting. |
+| `teacher.spec.ts` | Generate a quiz draft, publish it; open a submission, generate feedback, edit it, approve it; check the tutor monitor shows the session; print a substitute hand-off for a class, and not for a class another teacher owns. |
+| `parent.spec.ts` | Switch language, read a child's page, send a message, toggle AI consent; see which AI tools the school has approved. |
+| `leader.spec.ts` | Read the dashboard, open early warning, create an intervention, acknowledge a safety alert, change a policy setting; add an AI tool to the inventory and retire it; record a decision about a flagged student. |
+| `calendar.spec.ts` | A parent downloads the family calendar as an .ics file and one event on its own; a student cannot download another class's assignment; a signed-out visitor gets 401. |
+| `forms.spec.ts` | A parent signs a permission slip and the leader sees the signature and the CSV export; a response is refused until every required answer and the attestation are given; a teacher publishes a class form and closes it again; another family's form is not found. |
 | `responsive.spec.ts` | At 320×568, 390×844, 768×1024 and 1280×800: no horizontal page scroll, navigation reachable, primary content visible, tables rendered as cards on phones. Also the tab bar and its "More" sheet, the sidebar at desktop, the tab row at tablet, the current-page marker, and the skip link by keyboard. |
 | `accessibility.spec.ts` | axe-core scan of each main page per role (WCAG 2.2 A and AA rules), plus skip link, one `h1`, labelled controls. |
 
@@ -77,7 +84,9 @@ standalone build the container runs.
 The seed (`src/lib/db/seed.ts`) creates one fictional school, Maple Grove K-8, with 24 students in
 grades 4-7, four teachers, parents, a principal, 60 school days of attendance, assignments,
 submissions, tutor spaces and sessions, messages, announcements, events, a few safety alerts and
-an audit history. Dates are generated relative to today so the demo is always current.
+an audit history. It also seeds three AI-use statements, two forms (a published school-wide permission
+slip with one signed response, and a teacher's draft class form), three approved tools and one
+early-warning review. Dates are generated relative to today so the demo is always current.
 
 Demo accounts (password `brightpath` for all):
 

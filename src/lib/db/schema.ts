@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS submissions (
   feedback TEXT,
   feedback_status TEXT NOT NULL CHECK (feedback_status IN ('none','draft','approved')) DEFAULT 'none',
   ai_draft TEXT,
+  -- The student's own statement of where and how AI was used, set when the work is turned in.
+  ai_use_note TEXT,
   graded_by TEXT REFERENCES users(id),
   graded_at TEXT,
   UNIQUE (assignment_id, student_id)
@@ -265,4 +267,61 @@ CREATE TABLE IF NOT EXISTS ai_literacy_progress (
   completed_at TEXT NOT NULL,
   PRIMARY KEY (student_id, lesson_id)
 );
+
+CREATE TABLE IF NOT EXISTS approved_tools (
+  id TEXT PRIMARY KEY,
+  school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  data_shared TEXT NOT NULL DEFAULT '',
+  vendor_url TEXT,
+  status TEXT NOT NULL CHECK (status IN ('approved','under_review','retired')) DEFAULT 'approved',
+  notes TEXT,
+  added_by TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_approved_tools_school ON approved_tools(school_id, status);
+
+CREATE TABLE IF NOT EXISTS early_warning_reviews (
+  id TEXT PRIMARY KEY,
+  school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reviewer_id TEXT NOT NULL REFERENCES users(id),
+  decision TEXT NOT NULL CHECK (decision IN ('no_action','action_taken')),
+  reason TEXT NOT NULL,
+  level_at_review TEXT NOT NULL CHECK (level_at_review IN ('watch','concern')),
+  factors_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ew_reviews_student ON early_warning_reviews(student_id, created_at);
+
+CREATE TABLE IF NOT EXISTS forms (
+  id TEXT PRIMARY KEY,
+  school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL CHECK (audience IN ('school','grade','class')),
+  grade_level INTEGER,
+  class_id TEXT REFERENCES classes(id) ON DELETE CASCADE,
+  due_date TEXT NOT NULL,
+  fields_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL CHECK (status IN ('draft','published','closed')) DEFAULT 'draft',
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  published_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_forms_school ON forms(school_id, status);
+
+CREATE TABLE IF NOT EXISTS form_responses (
+  id TEXT PRIMARY KEY,
+  form_id TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
+  student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  answers_json TEXT NOT NULL DEFAULT '{}',
+  signed_name TEXT NOT NULL,
+  signed_at TEXT NOT NULL,
+  UNIQUE (form_id, student_id, parent_id)
+);
+CREATE INDEX IF NOT EXISTS idx_form_responses_form ON form_responses(form_id);
 `;

@@ -39,6 +39,14 @@ export default async function TeacherGradingDetailPage({ params }: { params: Pro
               title={<span id="work-heading">{t("parent.work")}</span>}
               description={`${t("common.score")} ${score(submission.score, submission.maxScore)}`}
             />
+            <div className="mb-4 border-b border-line pb-3">
+              <p className="text-sm font-medium text-ink">{t("aiUse.statement")}</p>
+              {submission.aiUseNote ? (
+                <p className="mt-1 text-ink">{submission.aiUseNote}</p>
+              ) : (
+                <p className="mt-1 text-ink-2">{t("aiUse.none")}</p>
+              )}
+            </div>
             <ol className="space-y-4">
               {submission.questions.map((question, index) => {
                 const answer = submission.answers[question.id];

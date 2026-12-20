@@ -352,16 +352,20 @@ requirements would be:
 4. Chinese AI-literacy lessons aligned to the provincial requirements (8 class periods a year in Beijing).
    The app has five such lessons in English.
 5. A student declaration of AI use on submitted work, which the November 2025 teacher guideline asks teachers
-   to require.
+   to require. Built (S6).
 6. No photo-search or answer-delivery feature, and no facial-recognition attendance.
 7. An approved-tool list that a school can publish, matching the "white list" the guideline asks
-   education bureaus to keep.
+   education bureaus to keep. Built (L7, P9).
 
 ---
 
 ## 8. What this suggests for BrightPath
 
 These are candidates for the roadmap, not decisions. Each names the feature it would extend.
+
+**Status (20 December 2026):** items 3, 4, 7, 8 and 9 are built; see [02-prd.md](./02-prd.md)
+(S6, S7, T8, T9, P7 to P10, L6 to L8). Items 5, 6 and 10 are deferred, with the reasons in the PRD
+roadmap. In section 7.4, items 5 and 7 are built as well.
 
 **Already aligned, now better evidenced**
 
@@ -377,16 +381,17 @@ These are candidates for the roadmap, not decisions. Each names the feature it w
 3. **Calendar export for events and due dates** (P1, S1). A `.ics` download on every event and assignment
    makes school communication machine-readable. Cozi and Ohai work because it is not.
 4. **Forms, permission slips and e-signature with completion tracking** (P1, L5). P1 asks for pending actions
-   at the top, but the family dashboard today flags only unread messages; a form with a signature and a
-   "remind only the non-responders" button is the pattern the dedicated school-forms products have.
+   at the top; the family dashboard now lists them. A form with a signature and a "remind only the
+   non-responders" button is the pattern the dedicated school-forms products have.
 5. **Conference and office-hour booking by link, without a parent account** (P1). The PTCfast pattern.
 6. **A no-app path for reporting an absence** (P5). SafeArrival works by telephone; BrightPath's report form
    needs a signed-in parent account on the web.
-7. **A substitute hand-off export** (T3, T5). One file with the lesson plan and the space instructions;
-   accommodations and emergency notes would have to be captured first. No product does this end to end.
+7. **A substitute hand-off export** (T3, T5). Built as a printable page with the space instructions, the
+   work still due and the roster. BrightPath stores no lesson plan, and accommodations and emergency notes
+   would have to be captured first. No product does this end to end.
 8. **An approved-tool inventory on the governance page, and a record of staff overriding an early-warning
-   flag** (L2, L4). Both are gaps already listed in [01-research.md](./01-research.md); LearnPlatform,
-   Lightspeed Insight and 1EdTech TAMS show what districts expect to see.
+   flag** (L2, L4). Both were gaps listed in [01-research.md](./01-research.md) and are now built.
+   LearnPlatform, Lightspeed Insight and 1EdTech TAMS show what districts expect to see.
 9. **A "How I used AI" field on submissions** (S2). China's November 2025 teacher guideline asks teachers to
    require students to declare where and how they used AI.
 10. **Process evidence instead of detection** (T6). Do not build an AI detector. Attempts, hint level

@@ -1,7 +1,8 @@
 import { getDb, newId, nowIso } from "@/lib/db/connection";
-import { isIsoDate } from "@/lib/domain/dates";
+import { isIsoDate, todayInZone } from "@/lib/domain/dates";
 import { scoreSubmission } from "@/lib/domain/grades";
 import type { RiskFactor } from "@/lib/domain/early-warning";
+import type { DictKey } from "@/lib/i18n/translate";
 import { getClassSignals } from "./signals";
 import { listSpacesForTeacher, type SpaceView } from "./tutor";
 import type {
@@ -11,8 +12,10 @@ import type {
   AssignmentStatus,
   FeedbackStatus,
   Question,
+  QuestionType,
   RiskLevel,
   RubricCriterion,
+  SpaceGuardrails,
   SubmissionStatus,
   User,
 } from "@/lib/types";
@@ -502,6 +505,8 @@ export interface SubmissionDetail {
   feedback: string | null;
   feedbackStatus: FeedbackStatus;
   aiDraft: string | null;
+  /** The student's own statement of where and how AI was used. */
+  aiUseNote: string | null;
   submittedAt: string | null;
   gradedAt: string | null;
   breakdown: { questionId: string; correct: boolean | null }[];
@@ -541,6 +546,7 @@ export function getSubmissionForTeacher(
         feedback: string | null;
         feedback_status: FeedbackStatus;
         ai_draft: string | null;
+        ai_use_note: string | null;
         submitted_at: string | null;
         graded_at: string | null;
       }
@@ -567,6 +573,7 @@ export function getSubmissionForTeacher(
     feedback: row.feedback,
     feedbackStatus: row.feedback_status,
     aiDraft: row.ai_draft,
+    aiUseNote: row.ai_use_note,
     submittedAt: row.submitted_at,
     gradedAt: row.graded_at,
     breakdown: scoreSubmission(questions, answers).breakdown.map((item) => ({
@@ -622,4 +629,173 @@ export function saveFeedback(
     return { feedbackStatus: "none", status: "submitted", feedback: null };
   }
   throw new TeacherError("invalid", "Unknown action.");
+}
+
+/** One limit the teacher set on a study partner, in words for a substitute. */
+export interface HandoffGuardrail {
+  labelKey: DictKey;
+  vars?: Record<string, string | number>;
+}
+
+export interface HandoffSpace {
+  id: string;
+  title: string;
+  topic: string;
+  instructions: string;
+  guardrails: HandoffGuardrail[];
+  timeLimitMinutes: number;
+}
+
+/** A question without its answer key: no correctIndex, acceptedAnswers or explanation. */
+export interface HandoffQuestion {
+  id: string;
+  type: QuestionType;
+  prompt: string;
+  points: number;
+  options: string[];
+  hint: string | null;
+}
+
+export interface HandoffAssignment {
+  id: string;
+  title: string;
+  dueDate: string;
+  description: string;
+  questions: HandoffQuestion[];
+  rubric: RubricCriterion[];
+}
+
+export interface ClassHandoff {
+  class: {
+    id: string;
+    name: string;
+    subject: string;
+    gradeLevel: number;
+    room: string | null;
+    period: string | null;
+  };
+  spaces: HandoffSpace[];
+  assignments: HandoffAssignment[];
+  roster: { id: string; name: string }[];
+}
+
+/**
+ * The space's guardrails as sentences, so the printout says what the AI may do.
+ * Each sentence must match what the tutor can actually do: the hint ladder is
+ * capped at the space's highest step, and a full solution is allowed only at
+ * step 3 of a space that permits it.
+ */
+function handoffGuardrails(guardrails: SpaceGuardrails): HandoffGuardrail[] {
+  return [
+    {
+      labelKey: guardrails.noDirectAnswers
+        ? "handoff.guardrail.noDirectAnswers"
+        : "handoff.guardrail.directAnswersAllowed",
+    },
+    {
+      labelKey:
+        guardrails.workedExampleAfterAttempt && guardrails.maxHintLevel === 3
+          ? "handoff.guardrail.workedExample"
+          : "handoff.guardrail.noWorkedExample",
+    },
+    { labelKey: "handoff.guardrail.hintStep", vars: { step: guardrails.maxHintLevel } },
+  ];
+}
+
+/** Keep only what a substitute needs to run the question: prompt, choices, hint. */
+function handoffQuestion(question: Question): HandoffQuestion {
+  return {
+    id: question.id,
+    type: question.type,
+    prompt: question.prompt,
+    points: question.points,
+    options: Array.isArray(question.options) ? question.options.map((option) => String(option)) : [],
+    hint: question.hint ?? null,
+  };
+}
+
+/**
+ * Everything a substitute needs to run one class: where and when it meets, the
+ * open study spaces, the work still due and the names on the roster.
+ * No risk levels, attendance, behaviour, grades or contact details, and no
+ * answer keys. Null unless the teacher teaches the class.
+ */
+export function getClassHandoff(teacherId: string, classId: string): ClassHandoff | null {
+  const db = getDb();
+  const cls = db
+    .prepare(
+      `SELECT c.id, c.name, c.subject, c.grade_level, c.room, c.period, s.timezone
+       FROM classes c JOIN schools s ON s.id = c.school_id
+       WHERE c.id = ? AND c.teacher_id = ?`,
+    )
+    .get(classId, teacherId) as
+    | {
+        id: string;
+        name: string;
+        subject: string;
+        grade_level: number;
+        room: string | null;
+        period: string | null;
+        timezone: string;
+      }
+    | undefined;
+  if (!cls) return null;
+
+  const spaces = listSpacesForTeacher(teacherId)
+    .filter((space) => space.classId === classId && space.active)
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((space) => ({
+      id: space.id,
+      title: space.title,
+      topic: space.topic,
+      instructions: space.instructions,
+      guardrails: handoffGuardrails(space.guardrails),
+      timeLimitMinutes: space.timeLimitMinutes,
+    }));
+
+  const assignmentRows = db
+    .prepare(
+      `SELECT id, title, description, due_date, questions_json, rubric_json
+       FROM assignments
+       WHERE class_id = ? AND status = 'published' AND due_date >= ?
+       ORDER BY due_date, title`,
+    )
+    .all(classId, todayInZone(cls.timezone)) as unknown as {
+    id: string;
+    title: string;
+    description: string;
+    due_date: string;
+    questions_json: string;
+    rubric_json: string;
+  }[];
+
+  const assignments: HandoffAssignment[] = assignmentRows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    dueDate: row.due_date,
+    description: row.description,
+    questions: (JSON.parse(row.questions_json) as Question[]).map(handoffQuestion),
+    rubric: JSON.parse(row.rubric_json) as RubricCriterion[],
+  }));
+
+  const roster = db
+    .prepare(
+      `SELECT u.id, u.name FROM enrollments e JOIN users u ON u.id = e.student_id
+       WHERE e.class_id = ? ORDER BY u.name`,
+    )
+    .all(classId) as unknown as { id: string; name: string }[];
+
+  return {
+    class: {
+      id: cls.id,
+      name: cls.name,
+      subject: cls.subject,
+      gradeLevel: cls.grade_level,
+      room: cls.room,
+      period: cls.period,
+    },
+    spaces,
+    assignments,
+    roster: roster.map((row) => ({ id: row.id, name: row.name })),
+  };
 }
