@@ -66,10 +66,10 @@ export function FeedbackEditor({
     if (!body) return;
     setMessage(
       action === "approve"
-        ? t("status.approved")
+        ? t("feedback.approved")
         : action === "save_draft"
-          ? t("teacher.saveDraft")
-          : t("teacher.return"),
+          ? t("feedback.saved")
+          : t("feedback.returned"),
     );
     if (action === "return") {
       setText("");

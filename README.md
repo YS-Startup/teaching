@@ -79,7 +79,9 @@ docker run --rm -p 3000:3000 \
   brightpath
 ```
 
-The image runs as an unprivileged user and supports `linux/amd64` and `linux/arm64`. It refuses to start
+The image runs as an unprivileged user and supports `linux/amd64` and `linux/arm64`. The application is
+built on the machine that runs the build, so `docker build --platform` is supported only for the host's own
+architecture. It refuses to start
 without a `SESSION_SECRET` of at least 32 characters. Without `DEMO_MODE=1` it starts with an empty database
 and no accounts; the app has no first-run administrator flow yet. The database lives in `/app/data`; mount a
 volume there to keep it.

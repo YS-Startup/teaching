@@ -34,7 +34,7 @@ test.describe("teacher", () => {
     await feedback.fill("Clear method. Next step: write the denominator on every line.");
     await page.getByRole("button", { name: "Approve and release" }).click();
 
-    await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+    await expect(page.getByText("Feedback approved and released.")).toBeVisible();
     await expect(feedback).toHaveValue("Clear method. Next step: write the denominator on every line.");
   });
 

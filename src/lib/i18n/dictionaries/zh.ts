@@ -107,6 +107,9 @@ export const zh: Dict = {
   "alert.off_task": "偏离主题",
 
   "feedback.label": "教师反馈",
+  "feedback.approved": "反馈已批准并发布。",
+  "feedback.saved": "草稿已保存。",
+  "feedback.returned": "已退回队列。",
   "feature.tutor": "学习伙伴",
   "feature.lesson_plan": "教案",
   "feature.quiz": "测验",

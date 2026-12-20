@@ -112,6 +112,9 @@ export const en = {
   "alert.off_task": "Off task",
 
   "feedback.label": "Teacher feedback",
+  "feedback.approved": "Feedback approved and released.",
+  "feedback.saved": "Draft saved.",
+  "feedback.returned": "Returned to the queue.",
   "feature.tutor": "Study partner",
   "feature.lesson_plan": "Lesson plans",
   "feature.quiz": "Quizzes",

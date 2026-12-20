@@ -107,6 +107,9 @@ export const es: Dict = {
   "alert.off_task": "Fuera del tema",
 
   "feedback.label": "Retroalimentación del maestro/a",
+  "feedback.approved": "Retroalimentación aprobada y publicada.",
+  "feedback.saved": "Borrador guardado.",
+  "feedback.returned": "Devuelta a la cola.",
   "feature.tutor": "Compañero de estudio",
   "feature.lesson_plan": "Planes de clase",
   "feature.quiz": "Cuestionarios",
