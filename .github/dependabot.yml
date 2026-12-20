@@ -1,0 +1,14 @@
+version: 2
+
+updates:
+  # Keeps the SHA-pinned actions in .github/workflows/ci.yml current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Dependency updates arrive as pull requests, so the pipeline checks them.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly

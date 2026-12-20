@@ -1,0 +1,360 @@
+name: Build, test and publish
+
+# Runs on pushes to main and version tags, on pull requests to main, and on demand.
+# Pull request code runs with a read-only token (pull_request, never
+# pull_request_target), and only the gated publish job can reach the registry.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    # A documentation-only commit cannot change the image, so it skips the pipeline.
+    # Path filters are not evaluated for tag pushes, so v* tags always run.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the multi-architecture image to ghcr.io'
+        type: boolean
+        default: false
+        required: false
+
+# Read-only unless a job asks for more.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck, unit and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The three verification jobs each cancel their own older run for the same
+    # ref, so a superseded commit stops spending minutes. The groups are
+    # per job on purpose: one shared group would make a job cancel another job
+    # of the same run. Publish has its own group and is never cancelled.
+    concurrency:
+      group: verify-test-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The app uses the built-in node:sqlite, which needs Node 24.
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and integration tests
+        run: npm test
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: verify-e2e-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The key contains the lockfile hash, so a Playwright upgrade downloads again.
+      - name: Cache the Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Matches the @playwright/test version in package-lock.json.
+      - name: Install Chromium and its system libraries
+        run: npx playwright install --with-deps chromium
+
+      # Playwright resets the database, builds the app and starts the standalone
+      # server on port 3100. Retries are off: the specs change the seeded database
+      # (an assignment is turned in, a quiz is published), so a retried test
+      # starts from a different state.
+      - name: Run the end-to-end suite
+        run: npm run test:e2e -- --retries=0
+
+      - name: Upload traces and screenshots of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  image:
+    name: Container smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: verify-image-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Read-only use of the cache the publish job writes on main. With load: true
+      # the action adds no attestations, which the docker exporter cannot export.
+      - name: Build the image for this runner's architecture
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: brightpath:ci
+          cache-from: type=gha
+
+      # Without SESSION_SECRET every page returns 500 while /api/health stays green,
+      # so the image refuses to start at all.
+      - name: The container refuses to start without SESSION_SECRET
+        run: |
+          if docker run --rm brightpath:ci true; then
+            echo "The container started without SESSION_SECRET."
+            exit 1
+          fi
+
+      # No real secrets: the offline AI provider and the container's own throwaway
+      # database under /app/data are enough. DEMO_MODE=1 loads the demo school,
+      # which in production is otherwise left out.
+      - name: Start the container
+        run: |
+          docker run --detach --name brightpath \
+            --publish 3000:3000 \
+            --env SESSION_SECRET=ci-smoke-test-secret-not-for-production \
+            --env AI_PROVIDER=demo \
+            --env DEMO_MODE=1 \
+            brightpath:ci
+
+      # The first call creates and seeds the database.
+      - name: Wait for /api/health to report a seeded database
+        run: |
+          for attempt in $(seq 1 30); do
+            if body=$(curl -fsS --max-time 5 http://127.0.0.1:3000/api/health) \
+              && echo "$body" | grep -q '"status":"ok"' \
+              && echo "$body" | grep -q '"database":"ready"'; then
+              echo "$body"
+              echo "Healthy after $((attempt * 2)) seconds."
+              exit 0
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' brightpath)" != "true" ]; then
+              echo "The container stopped before it became healthy."
+              break
+            fi
+            sleep 2
+          done
+          exit 1
+
+      # /api/health never touches sessions, so only a page render proves that the
+      # app works end to end.
+      - name: Check that the sign-in page renders
+        run: |
+          status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login)
+          echo "GET /login -> $status"
+          [ "$status" = 200 ]
+
+      - name: Print the container logs
+        if: failure()
+        run: docker logs brightpath
+
+      - name: Remove the container
+        if: always()
+        run: docker rm --force brightpath
+
+  publish:
+    name: Publish multi-architecture image
+    needs: [test, e2e, image]
+    # Only main, version tags, or a manual run that asked to publish. A manual run
+    # on a feature branch cannot reach the registry.
+    if: >-
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-24.04
+    # A cold emulated arm64 build (npm ci plus next build under QEMU) is slow, and
+    # BuildKit only exports the cache when the whole build succeeds, so give the
+    # first run room to finish and warm the cache for the next one.
+    timeout-minutes: 120
+    concurrency:
+      group: publish-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: false
+    # Created on first use. Add required reviewers to this environment in the
+    # repository settings to put a person in front of every registry write.
+    environment: ghcr-publish
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Do not leave the token on disk, where a COPY in the Dockerfile could
+          # copy it into an image layer.
+          persist-credentials: false
+
+      # Anonymous pulls share the runner's egress IP and hit Docker Hub's rate
+      # limit. This step does nothing until DOCKERHUB_USERNAME and DOCKERHUB_TOKEN
+      # exist as repository secrets. It runs only on trusted refs, never on
+      # pull request code.
+      - name: Log in to Docker Hub (optional)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "${DOCKERHUB_TOKEN:-}" ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          else
+            echo "No Docker Hub token configured; pulling anonymously."
+          fi
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+          # The action's default is the floating tonistiigi/binfmt:latest, which it
+          # runs with --privileged on the runner that holds the registry token.
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # metadata-action lowercases the name: the owner login has capitals and
+      # image references must be lowercase (ghcr.io/ys-startup/teaching).
+      # The image loads no demo accounts unless it is run with DEMO_MODE=1.
+      - name: Compute tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          # `latest` is added explicitly below, for the default branch only.
+          flavor: latest=false
+          tags: |
+            type=sha,format=long
+            type=ref,event=branch
+            type=ref,event=tag
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # mode=max keeps the materials (base image digests, source); the default for
+      # a private repository is mode=min,inline-only=true, which audits nothing.
+      - name: Build and push linux/amd64 and linux/arm64
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The sha- tag is mutable (a re-run overwrites it), so the digest is what
+      # consumers should pin.
+      - name: Record the published digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Published image"
+            echo
+            echo "Digest: $DIGEST"
+            echo
+            echo "Tags:"
+            echo "$TAGS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The image job tested a different build. This runs what was actually pushed,
+      # on both architectures, so a broken arm64 image cannot reach consumers
+      # unnoticed. QEMU is already installed, so this costs no second build.
+      - name: Smoke test the published image on both architectures
+        env:
+          REPOSITORY: ${{ github.repository }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          image="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')@$DIGEST"
+          echo "Testing $image"
+          smoke() {
+            platform="$1"
+            name="$2"
+            docker rm --force "$name" >/dev/null 2>&1 || true
+            docker run --detach --name "$name" --platform "$platform" \
+              --publish 3000:3000 \
+              --env SESSION_SECRET=ci-smoke-test-secret-not-for-production \
+              --env AI_PROVIDER=demo \
+              --env DEMO_MODE=1 \
+              "$image" >/dev/null
+            for attempt in $(seq 1 120); do
+              # The first call creates and seeds the database; under emulation that
+              # can take a while, so the poll is generous but still bounded.
+              if body=$(curl -fsS --max-time 30 http://127.0.0.1:3000/api/health) \
+                && echo "$body" | grep -q '"status":"ok"' \
+                && echo "$body" | grep -q '"database":"ready"'; then
+                status=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login)
+                echo "$platform: $body"
+                echo "$platform: GET /login -> $status"
+                if [ "$status" != 200 ]; then
+                  echo "$platform: the sign-in page did not render."
+                  docker logs "$name" || true
+                  return 1
+                fi
+                docker rm --force "$name" >/dev/null
+                return 0
+              fi
+              if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != "true" ]; then
+                echo "$platform: the container stopped before it became healthy."
+                docker logs "$name" || true
+                return 1
+              fi
+              sleep 2
+            done
+            echo "$platform: the container did not become healthy in time."
+            docker logs "$name" || true
+            return 1
+          }
+          smoke linux/amd64 brightpath-amd64
+          smoke linux/arm64 brightpath-arm64
