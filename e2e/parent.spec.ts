@@ -40,6 +40,17 @@ test.describe("parent", () => {
     await expect(page.getByText("Questions you could ask the teacher").first()).toBeVisible();
   });
 
+  test("reads a plain-language summary of the child's week", async ({ page }) => {
+    await signIn(page, "parent");
+    await page.goto("/parent/children/stu_maya");
+    await page.getByRole("button", { name: "Summarise this week" }).click();
+
+    await expect(page.getByText("Written by AI from the school's records. It is not a teacher's report.").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Going well" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Questions to ask the teacher" })).toBeVisible();
+    await expect(page.getByText("How can we help at home?")).toBeVisible();
+  });
+
   test("reports an absence", async ({ page }) => {
     await signIn(page, "parent");
     await page.goto("/parent/children/stu_leo");

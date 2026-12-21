@@ -85,6 +85,73 @@ test.describe("teacher", () => {
     await expect(page.getByText("Message sent.")).toBeVisible();
   });
 
+  test("summarises a student's session without reading the transcript", async ({ page }) => {
+    await signIn(page, "teacher");
+    await page.goto("/teacher/tutor/ses_maya_1");
+    await page.getByRole("button", { name: "Summarise session" }).click();
+
+    await expect(page.getByText("Session summary")).toBeVisible();
+    await expect(page.getByText("Maya worked on adding fractions with unlike denominators for 14 minutes and sent 3 messages.")).toBeVisible();
+    await expect(page.getByText("How they used the study partner")).toBeVisible();
+  });
+
+  test("runs a report on an assignment", async ({ page }) => {
+    await signIn(page, "teacher");
+    await page.goto("/teacher/classes/cls_g5math");
+    await page.getByLabel("Choose an assignment").selectOption("asg_frac_equiv");
+    await page.getByRole("button", { name: "Run report" }).click();
+
+    await expect(page.getByText("Assignment report")).toBeVisible();
+    await expect(page.getByText(/students have turned this in/)).toBeVisible();
+    await expect(page.getByText("Students to check in with")).toBeVisible();
+  });
+
+  test("checks the wording of feedback before releasing it", async ({ page }) => {
+    await signIn(page, "teacher");
+    await page.goto("/teacher/grading");
+    await page.getByRole("link", { name: /AI draft/ }).first().click();
+
+    const feedback = page.getByRole("textbox", { name: "Teacher feedback" });
+    await feedback.fill("Maya is careless and always rushes.");
+    await page.getByRole("button", { name: "Check wording" }).click();
+
+    await expect(page.getByText("Deficit language: “careless”")).toBeVisible();
+    await expect(page.getByText("Absolute: “always”")).toBeVisible();
+    await page.getByRole("button", { name: "Use the suggested revision" }).click();
+    await expect(feedback).toHaveValue("Maya is [careless] and often rushes.");
+  });
+
+  test("differentiates a passage", async ({ page }) => {
+    await signIn(page, "teacher");
+    await page.goto("/teacher/planner");
+    await page
+      .getByLabel("Passage (required)")
+      .fill("Plants utilize sunlight in order to make food, and consequently they obtain the energy that every other living thing requires. Animals consume plants.");
+    await page.getByRole("button", { name: "Differentiate a text" }).click();
+
+    await expect(page.getByRole("heading", { name: "Supported version" })).toBeVisible();
+    await expect(page.getByText("Plants use sunlight to make food.")).toBeVisible();
+    await expect(page.getByText("What changed")).toBeVisible();
+  });
+
+  test("drafts a check-in to a family and translates a parent's reply", async ({ page }) => {
+    await signIn(page, "teacher");
+    await page.goto("/teacher/messages");
+
+    await page.getByRole("button", { name: "Draft a check-in" }).click();
+    await expect(page.getByLabel("Message (required)")).toHaveValue(/^Hello /);
+    await expect(page.getByText("The draft uses only these facts")).toBeVisible();
+
+    // Rosa Martinez replied in Spanish. The teacher asks for a translation; the original stays.
+    // The card is found by its subject, which is shown whichever version is on top.
+    const reply = page.getByRole("listitem").filter({ hasText: "Re: Sofia's attendance" });
+    await reply.getByRole("button", { name: "Translate into my language" }).click();
+    await expect(reply).toContainText("Thank you for your message. Sofia is feeling better");
+    await expect(reply).toContainText("Machine translation");
+    await reply.getByRole("button", { name: "Show original" }).click();
+    await expect(reply).toContainText("Gracias por su mensaje");
+  });
+
   test("prints a substitute hand-off for a class", async ({ page }) => {
     await signIn(page, "teacher");
     await page.goto("/teacher/classes/cls_g5math");

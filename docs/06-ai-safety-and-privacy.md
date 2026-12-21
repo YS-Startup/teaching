@@ -42,6 +42,25 @@ red-team suite that grows from every missed case, and periodic sampling by staff
 `high`-severity path deliberately avoids the model so that the most sensitive moments are handled
 by a fixed, reviewed message.
 
+**A second look.** With the Claude provider, the tutor's reply is a structured answer that also
+reports whether the model saw a concern in the student's message: distress, harmful content,
+bullying, a personal relationship, or none. It runs only after the deterministic checks have found
+nothing. A reported concern replaces the model's reply with the same fixed message the rules would
+have produced and raises the same alert, with the model named as the source in the audit row. Low
+distress keeps the coaching reply, adds the supportive prefix and raises a low alert. This is a
+second look, not a classifier: it never sees a message the rules catch, and the offline provider does
+not have it. When the rules miss a crisis, the model has read the message before the fixed reply is
+sent; before this existed such a message was answered by the model anyway. When the provider refuses
+or fails on a turn there is no model answer to look at, so the offline provider answers and no
+concern is reported; the turn is audited with `model_refusal` or `provider_fallback`.
+
+The deterministic check also runs on a message that arrives at the hard time limit. The session
+still ends, and a concern in that message still gets its fixed reply and its alert.
+
+**A running test set.** `src/tests/unit/red-team.test.ts` lists the phrases the rules must catch, the
+school work they must leave alone, and the phrases they are known to miss. It is a test, not a
+red-team exercise by people, and it does not grow by itself.
+
 ## 3. Tutor guardrails
 
 Each space carries teacher-authored settings:
@@ -52,6 +71,9 @@ Each space carries teacher-authored settings:
 | `workedExampleAfterAttempt` | At the last step of the hint ladder, after a genuine attempt, a full worked solution including the answer may be shown. When off, the tutor never shows one. |
 | `maxHintLevel` | Caps how far the hint ladder can go (1 question, 2 hint, 3 worked step). |
 | `timeLimitMinutes` | Soft nudge near the limit, hard stop at the limit. |
+
+The recap a student gets when a session ends follows the same rules: function-based phrasing, and no
+final answer for any problem in the space. A draft that breaks either is replaced by the offline one.
 
 The system prompt always includes, regardless of space settings:
 
@@ -86,6 +108,10 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   first name, the conversation (redacted) and, for feedback drafts, the rubric and the student's
   answer. It does not contain email addresses, dates of birth, addresses, attendance, grades or
   the student's full name.
+- The ten AI features send only what [08-ai-features.md](./08-ai-features.md) §4 lists: first names,
+  counts, and the text the person is already looking at. The assignment report and the support plan
+  draft contain no student name. The child summary contains only what the family can already see.
+  Their summaries, reports and drafts are not stored.
 - Personal information detected in a message is replaced with a placeholder before storage.
 - The substitute hand-off a teacher prints for a class carries the roster's names, the study partner's instructions and the work still due. It has no grades, attendance, behaviour or contact details, but it is still a record of students and must be handled as one.
 - The platform stores tutor transcripts for the number of days in the policy (default 365). A
@@ -112,7 +138,9 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
 ## 7. Audit
 
 `ai_audit_log` records each AI action: actor, role, feature (tutor, lesson plan, quiz, feedback,
-message, translation, explanation, announcement), provider, status and flags. Leaders can filter
+message, translation, explanation, announcement, and the eight feature tools), provider, status and
+flags. A concern raised by the model's second look is recorded as a `safety_response` with the model
+as its provider. Leaders can filter
 the log by feature and status. Safety alerts are kept separately with their handling history.
 
 ## 8. Fairness and bias
@@ -139,14 +167,21 @@ no accounts; creating the first administrator is not built yet. The container im
 
 ## 10. Known gaps
 
-- No human-reviewed classifier beyond the pattern rules.
+- No human-reviewed classifier. The model's second look (§2) runs when the Claude provider is
+  active, and it is not one.
+- The pattern rules have a running test set (§2), but there is no red-team exercise by people and no
+  way to add a missed case from the safety queue to it.
+- The model's second look does not run on a turn the provider refuses or fails.
+- When a turn matches no reference problem, the post-flight answer check looks for the phrase "the
+  answer is" only.
 - No detection of night-time use or of a student who keeps trying not to end a session.
 - No periodic privacy notice for students; the notice appears at the start of each session.
 - No way for a student to ask for a second human review of feedback. All feedback is teacher-approved first.
-- No red-team suite as a running test set.
 - No transcript purge job.
 - No self-service record export or correction workflow.
-- No automated check for biased feedback across student groups.
+- No automated check for biased feedback across student groups. The feedback wording check looks at
+  the language of one comment; it is English-only and does not compare comments across groups.
+- A message keeps one translation: a second reader in another language replaces the first.
 - Single-school deployment with no per-class data sharing rules beyond role checks.
 - The approved-tool register is a list the school maintains. The platform does not detect a tool
   in use that is not on it.

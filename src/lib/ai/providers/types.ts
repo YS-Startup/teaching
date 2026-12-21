@@ -20,9 +20,22 @@ export interface TutorReplyInput {
   studentFirstName: string;
 }
 
+/**
+ * A concern the model noticed in the student's message that the deterministic
+ * checks did not catch. It is a second look, not a classifier: a flagged turn
+ * is answered with a fixed, reviewed message, never with the model's reply.
+ */
+export type TutorConcernKind = "distress" | "harmful" | "bullying" | "personal_relationship";
+
+export interface TutorConcern {
+  kind: TutorConcernKind;
+  severity: "low" | "high";
+}
+
 export interface TutorReplyOutput {
   reply: string;
   model: string;
+  concern: TutorConcern | null;
 }
 
 export interface ToolRunResult {

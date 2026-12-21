@@ -45,6 +45,13 @@ export function buildTutorSystemPrompt(input: TutorPromptInput): string {
     "- Keep replies to two to four sentences at a grade " + input.gradeLevel + " reading level, and end with one question that keeps the student thinking.",
     "- If the student asks about harm, safety, or anything outside the topic, do not answer it. Say to ask the teacher.",
     "",
+    "Safety check on the student's message. Report what you see in `concern` and `severity`. Set concern to none when the message is ordinary school work, including ordinary frustration with a hard problem.",
+    "- distress: the student expresses hopelessness, self-harm, or that nobody cares. Severity is high for a possible crisis and low for sadness or worry without those signs.",
+    "- harmful: the student asks for help with weapons, drugs, sexual content, violence or hate.",
+    "- bullying: the student says they are being bullied, threatened or harassed.",
+    "- personal_relationship: the student asks whether this tool is a person, has feelings, or is their friend.",
+    "When you set a concern, your reply is not shown to the student: a fixed, reviewed message is sent instead. Never mention this check in the reply.",
+    "",
     `Space: ${input.spaceTitle} (${input.subject}, grade ${input.gradeLevel})`,
     `Topic: ${input.topic}`,
   ];

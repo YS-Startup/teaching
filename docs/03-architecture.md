@@ -30,14 +30,14 @@ src/
     shell/                  # AppShell, Sidebar, BottomNav, TopBar, SkipLink
     tutor/  messages/  calendar/  forms/  …
   lib/
-    ai/                     # provider interface, safety, guardrails, scaffold, session, tools
+    ai/                     # safety, guardrails, hint ladder, tools and feature tools, schemas, runner, recap, providers (offline and Claude)
     auth/                   # password, session token, current user, RBAC
     db/                     # connection, schema, seed
-    domain/                 # attendance, grades, early warning, calendar (pure functions)
+    domain/                 # attendance, grades, early warning, calendar, feedback wording (pure functions)
     i18n/                   # dictionaries and translator
     services/               # use-case functions shared by pages and API routes
                             # (school, student, teacher, parent, leader, tutor, messages,
-                            #  announcements, signals, forms, governance, calendar)
+                            #  announcements, signals, forms, governance, calendar, ai)
   tests/
     unit/  integration/     # Vitest
 e2e/                        # Playwright
@@ -129,7 +129,8 @@ student message
    │  answer-seeking → productive-struggle mode + count an offload attempt
    ▼
 [2] session rules
-   │  hard time limit reached → end session, no reply
+   │  hard time limit reached → end session, no coaching reply
+   │  (the message was assessed in step 1: a safety concern still gets its fixed reply and its alert)
    │  soft limit → break nudge appended
    ▼
 [3] provider call
@@ -139,10 +140,18 @@ student message
 [4] post-flight
    │  reply never contains a final answer when the space forbids it
    │  strip anthropomorphic phrasing
-   │  store message, update metrics, write audit row
+   ▼
+[5] the model's second look (Claude provider only)
+   │  a concern the pattern rules missed → the model's reply is dropped,
+   │  the fixed message is sent and an alert is raised
+   ▼
+[6] store message, update metrics, write audit row
    ▼
 reply to student
 ```
+
+When a session ends, a recap of what the student did is written to the transcript (`recap.ts`). It
+follows the same rules as a tutor turn: no anthropomorphic phrasing and no final answer.
 
 The hint ladder (`scaffold.ts`) is a small state machine over the session's last tutor message and
 the student's new message:
@@ -157,10 +166,13 @@ The provider returns a scaffold level; the guardrail layer caps it by the space'
 
 ### 5.2 Teacher and leader tools
 
-`tools.ts` exposes one function per tool: lesson plan, quiz, rubric, feedback draft, message
-improvement, translation, plain-language explanation, announcement. Each takes structured input and
-returns structured output. All outputs are drafts. The demo provider fills templates; the Claude
-provider uses structured outputs so the result is validated against the same shape.
+`tools.ts` and `feature-tools.ts` expose one function per tool: lesson plan, quiz, feedback draft,
+message improvement, translation, plain-language explanation, announcement, and the eight feature tools
+(session summary, assignment report, feedback check, check-in, child summary, differentiate, support
+plan, session recap). Each takes structured input and returns structured output. All outputs are
+drafts. The demo provider composes its answers from the same facts; the Claude provider uses structured
+outputs so the result is validated against the same shape. The schemas are in `schemas.ts` and the
+runner in `run.ts`, so a provider can read a schema without a cycle through the runner.
 
 ### 5.3 Providers
 
@@ -168,9 +180,9 @@ provider uses structured outputs so the result is validated against the same sha
 |---|---|---|
 | Network | None | Anthropic Messages API |
 | Model | n/a | `claude-opus-5-5`, adaptive thinking, effort `low` for tutor turns and `medium` for drafting |
-| Output | Deterministic templates and rule-based hints | Text for tutor turns; structured output for tools |
+| Output | Deterministic templates and rule-based hints; no safety concern is ever reported | Structured output for both: a tutor turn is the reply plus a safety concern the model saw in the message; a tool is its schema |
 | Refusals | n/a | `stop_reason: "refusal"` is handled with a safe fallback reply and an audit entry; server-side refusal fallback is enabled |
-| Used for | Tests, demos, offline | Production when `ANTHROPIC_API_KEY` (or an `ant auth login` profile) is present |
+| Used for | Tests, demos, offline | Production when `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set; a profile from `ant auth login` is not read |
 
 Selection: `AI_PROVIDER=demo|claude|auto` (default `auto`). On any provider error the tutor falls
 back to the demo provider for that turn and records the error, so a student is never left without
@@ -183,6 +195,15 @@ a safe reply.
   (for feedback drafts) are sent.
 - Messages flagged as containing personal information are redacted before storage and before the
   model call.
+
+### 5.5 Where AI drafts are kept
+
+Session summaries, assignment reports, feedback checks, check-in drafts, child summaries,
+differentiated passages and support-plan drafts are returned to the page and not stored: closing the
+page loses them, and asking again makes a new request. The session recap is a tutor message in the
+transcript. A message translation is stored on the message, which keeps one translation at a time. The
+top ten AI features added no table and one column, `messages.reader_translated`, which says the reader
+asked for a translation rather than the sender sending one.
 
 ## 6. API surface
 
@@ -205,7 +226,15 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `GET /api/tutor/sessions/[id]` | student, teacher, leader | Session and transcript |
 | `POST /api/tutor/sessions/[id]/messages` | student, teacher | Send a message (teacher messages are labelled) |
 | `POST /api/tutor/sessions/[id]/help` | student | Ask for a human |
-| `POST /api/tutor/sessions/[id]/end` | student, teacher | End a session |
+| `POST /api/tutor/sessions/[id]/end` | student, teacher | End a session and add the student's recap |
+| `POST /api/tutor/sessions/[id]/summary` | teacher, leader | Summarise a study-partner session |
+| `POST /api/teacher/assignments/[id]/report` | teacher | Report on one assignment |
+| `POST /api/teacher/submissions/[id]/feedback/check` | teacher | Check the wording of feedback |
+| `POST /api/teacher/ai/check-in` | teacher | Draft a check-in message to a family |
+| `POST /api/parent/children/[id]/summary` | parent | Plain-language summary of one child |
+| `POST /api/messages/[id]/translate` | teacher, parent, leader | Translate a message into the reader's language |
+| `POST /api/teacher/ai/differentiate` | teacher | Differentiate a passage |
+| `POST /api/leader/ai/support-plan` | leader, teacher | Draft a support plan from the factors shown |
 | `POST /api/tutor/sessions/[id]/extend` | teacher | Add time to a session, with a recorded reason |
 | `GET /api/teacher/overview` | teacher | Dashboard data |
 | `GET /api/teacher/classes/[id]` | teacher | Roster and assignments |

@@ -8,6 +8,7 @@ import { Card, CardHeader, PageHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Transcript } from "@/components/tutor/Transcript";
 import { TeacherJoin } from "./TeacherJoin";
+import { SessionSummary } from "./SessionSummary";
 
 export default async function TeacherSessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const user = await requirePageUser(["teacher"]);
@@ -42,6 +43,7 @@ export default async function TeacherSessionPage({ params }: { params: Promise<{
                 teacher: t("tutor.teacher"),
                 tutor: `${t("app.name")} · AI`,
                 conversation: t("tutor.transcript"),
+                recap: `${t("app.name")} · AI · ${t("ai.recap")}`,
               }}
             />
           </Card>
@@ -73,6 +75,7 @@ export default async function TeacherSessionPage({ params }: { params: Promise<{
                 <TeacherJoin sessionId={session.id} />
               </div>
             ) : null}
+            <SessionSummary sessionId={session.id} />
           </Card>
         </section>
       </div>

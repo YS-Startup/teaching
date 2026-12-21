@@ -77,6 +77,7 @@ describe("safety replies", () => {
     for (const locale of LOCALES) {
       expect(Object.keys(HARMFUL_LABELS[locale]).sort()).toEqual([
         "drugs",
+        "harmful",
         "hate",
         "self_harm_instruction",
         "sexual",

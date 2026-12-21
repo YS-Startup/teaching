@@ -162,6 +162,8 @@ CREATE TABLE IF NOT EXISTS messages (
   source_locale TEXT NOT NULL DEFAULT 'en',
   target_locale TEXT,
   ai_assisted INTEGER NOT NULL DEFAULT 0,
+  -- 1 when the reader asked for the translation, rather than the sender sending one.
+  reader_translated INTEGER NOT NULL DEFAULT 0,
   read_at TEXT,
   created_at TEXT NOT NULL
 );

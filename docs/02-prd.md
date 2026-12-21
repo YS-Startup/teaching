@@ -54,10 +54,12 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | S3 | AI study partner ("Spaces") | Start a session only in a space the teacher has published, and only with parent consent for students under 13. The tutor asks for an attempt, gives a hint, and shows a worked step only after a genuine attempt when the space allows it. It never states a final answer as the first response when "no direct answers" is on. |
 | S3a | Safety in the tutor | Personal details are flagged and redacted. Harmful requests are refused with an age-appropriate explanation. Distress raises an alert to the safeguarding lead and returns a supportive message that points to trusted adults and never promises secrecy. |
 | S3b | Healthy use | A soft nudge near the time limit, a hard stop at the limit that the student cannot bypass, a reminder that the tutor is software, and an "Ask my teacher" button at any time. |
+| S3c | Second look at a message | With the Claude provider, the tutor reports a safety concern that the pattern rules missed. The model's reply is then not shown: the student gets the same fixed message the rules produce, and the safeguarding lead gets the same alert. A message the rules catch never reaches the model. |
 | S4 | AI literacy | Five short lessons with a one-question check each: what AI is, when not to use it, checking answers, privacy, fairness. Progress is saved. |
 | S5 | Language | Interface language can be changed (English, Spanish, Chinese). |
 | S6 | AI-use statement | When turning work in, a student may state whether and how they used AI (optional, at most 500 characters). It is stored with the submission, shown to the teacher while grading and to the family on the child's page, and is not returned before the work is turned in. |
 | S7 | Calendar | "Add to calendar" on each assignment not yet turned in, and one download for everything still ahead: school events and assignments due today or later. The file holds only that student's own items. |
+| S8 | Session recap | When a session with at least two student messages ends, the student sees two sentences: what they did and one thing to try next time. The recap states no final answer and is in the transcript the teacher reads. A session that ends at the time limit on a message that raised a safety concern gets no recap. |
 
 ### Teacher
 
@@ -73,6 +75,11 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | T8 | Forms | Create a form for a class: title, description, due date, up to ten text or checkbox fields. See who has responded, publish or close, remind only the families who have not responded, download the responses as CSV. A teacher manages only their own forms. |
 | T9 | Substitute hand-off | A printable page for a class with the tutor space instructions, the work still due and the roster. It carries no risk, attendance, behaviour, grade or contact data. |
 | T10 | Calendar | "Add to calendar" on each published assignment in a class list. The whole-calendar download holds the teacher's own classes' work due today or later and the school's events; a leader's holds the events only. |
+| T11 | Session summary | One click on a session gives an overview, what went well, where the student got stuck, how they used the study partner, and one next step. For the teacher of the class; the API also allows a leader. The student and the family never see it. |
+| T12 | Assignment report | For one assignment: how many turned it in, which questions fell below 70% correct, what the common wrong answers suggest, and a reteach idea. The draft names no student; the students to check in with are listed by a fixed rule shown with the list. |
+| T13 | Feedback wording check | Before release, flags deficit language, labels, comparisons and absolutes, each with the phrase, the reason and a suggestion; says how the comment fits the rubric; offers a revision. Advisory: it never changes the stored feedback and never blocks approval. |
+| T14 | Differentiate a passage | Three versions of a pasted text: a supported version with a glossary, the core text, and an extension with questions. A note says what changed. Nothing is saved. |
+| T15 | Check-in draft | Drafts a short message to a family in their language from the attendance and work record, and shows the facts it used. A risk level, a behaviour incident and a score are never included. The teacher sends it. |
 
 ### Parent
 
@@ -88,6 +95,8 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | P8 | Forms | Read and sign a form for a child: answer the fields, type a name, tick the attestation. A signed form shows who signed and when. Signing again replaces the earlier response while the form is open. |
 | P9 | Approved AI tools | The AI information page lists the tools the school has approved, what each is for, what data it receives, and marks each as approved. Tools still under review and tools that were retired are not on the family's list. Internal notes are never shown. |
 | P10 | Calendar | "Add to calendar" on each event and on each assignment for a child. |
+| P11 | Child summary | A plain-language summary of the child's week in the parent's language, built from what the parent can already see: attendance, work due, approved feedback and study-partner use. Labelled as AI and as not a teacher's report. |
+| P12 | Message translation on request | A message in another language can be translated into the reader's language. The translation is labelled as a machine translation and the original stays one click away. |
 
 ### School leader
 
@@ -101,6 +110,7 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | L6 | Forms | Create a school-wide or grade form. Completion view by student, reminders to non-responders, CSV export. |
 | L7 | Approved AI tools | An inventory of AI tools the school has approved, is reviewing or has retired, with purpose, data shared, status and internal notes. A tool is retired, never deleted. |
 | L8 | Early-warning reviews | A leader records a decision about a flagged student from the early-warning list (no action, or action taken) with a reason; a teacher may record one through the API, as for support plans. The latest decision appears with the flag, and the dashboard counts students reviewed with no action by program group so a disproportionate pattern is visible. |
+| L9 | Support plan draft | Drafts a goal, a strategy and a check-in from the factors shown, and says that the factors show what the data says, not why. The draft never creates a plan; an educator saves it. |
 
 ### Cross-cutting
 
@@ -149,6 +159,12 @@ and completion tracking (T8, P7, P8, L6), the approved-tool inventory and early-
 | Conference booking by link without a parent account | Needs an unauthenticated, tokenised public surface; every route requires a signed-in session today |
 | Absence reporting without an account | The same, and it needs SMS or email to deliver the link |
 | Draft history as process evidence | Students turn work in once, so there are no drafts to keep |
+
+## What came from the top ten AI features
+
+Ten AI features were designed and built on 21 December 2026 and are described in
+[08-ai-features.md](./08-ai-features.md): S3c, S8, T11 to T15, P11, P12 and L9. None of them is
+evaluated with students or teachers, and no claim is made that any of them improves learning.
 
 ## Open questions for the school
 

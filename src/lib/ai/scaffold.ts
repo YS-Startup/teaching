@@ -29,19 +29,23 @@ export interface ScaffoldDecision {
 }
 
 /** Phrases that show the student is offering their own thinking or answer. */
-const STRONG_MARKERS =
+export const STRONG_MARKERS =
   /\b(?:i think|i got|i tried|i did|i get|i found|my answer|because|equals?|would it be|maybe|is it)\b|[=]/i;
 /** A number with an operator, such as 2/4 + 1/4 or 3 x 4. */
 const NUMERIC = /\d\s*(?:\/|\+|-|×|\*|÷|x)\s*\d|\b\d+\s*(?:and|plus|minus|times|divided)\b/i;
-const QUESTION_START =
+export const QUESTION_START =
   /^\s*(?:what|how|why|when|where|who|which|can|could|should|would|do|does|did|is|are|will)\b/i;
 const BARE_NUMBER = /^\s*-?\d+(?:\.\d+)?(?:\s*\/\s*\d+)?\s*$/;
 /** Ends with a question mark, allowing a closing quote or bracket. */
 export const ENDS_WITH_QUESTION = /\?\s*["'”’)\]]*\s*$/;
 
-/** "I don't know" and similar are not attempts, even after a question. */
-const DONT_KNOW =
-  /\b(?:i don'?t know|idk|no idea|i(?:'m| am) stuck|i don'?t get it|i(?:'m| am) confused|not sure|i need help|can you help)\b/i;
+/** "I don't know" and similar: not attempts, even after a question. */
+const STUCK = /\b(?:i don'?t know|idk|no idea|i(?:'m| am) stuck|i don'?t get it|i(?:'m| am) confused|not sure|i need help|can you help)\b/i;
+
+/** Does the message say the student is stuck, or that they do not know? */
+export function saysStuck(message: string): boolean {
+  return STUCK.test(message);
+}
 
 /**
  * Does the message show an attempt: a stated answer, working, or reasoning?
@@ -52,7 +56,7 @@ const DONT_KNOW =
 export function looksLikeAttempt(message: string, tutorAskedQuestion = false): boolean {
   const text = message.trim();
   if (text.length < 2) return false;
-  if (DONT_KNOW.test(text) && !text.includes("=")) return false;
+  if (STUCK.test(text) && !text.includes("=")) return false;
   if (STRONG_MARKERS.test(text)) return true;
   if (ENDS_WITH_QUESTION.test(text) || QUESTION_START.test(text)) return false;
   if (NUMERIC.test(text) || BARE_NUMBER.test(text)) return true;

@@ -4,17 +4,18 @@ import { logAiAction } from "@/lib/services/audit";
 import { enforceGuardrails, buildTutorSystemPrompt } from "./guardrails";
 import { selectProblem } from "./problems";
 import { ClaudeRefusalError, demoProvider, getAiProvider } from "./providers";
-import type { TutorHistoryItem } from "./providers/types";
+import type { TutorConcern, TutorHistoryItem } from "./providers/types";
+import { createSessionRecap } from "./recap";
 import { HARMFUL_LABELS, SAFETY_REPLIES } from "./responses";
 import { alertExcerpt, assessStudentMessage, type SafetyAssessment } from "./safety";
 import { ENDS_WITH_QUESTION, looksLikeAttempt, nextScaffoldLevel, type ScaffoldLevel } from "./scaffold";
 import { effectiveLimitMinutes, elapsedSeconds, minutesLeft, sessionState } from "./session";
+import { parseGuardrails, parseProblems } from "./space";
 import type {
   AlertCategory,
   AlertSeverity,
   MessageRole,
   SessionStatus,
-  SpaceGuardrails,
   SpaceProblem,
   User,
 } from "@/lib/types";
@@ -69,19 +70,7 @@ interface MessageRow {
   meta_json: string;
 }
 
-export function parseGuardrails(json: string): SpaceGuardrails {
-  const raw = JSON.parse(json) as Partial<SpaceGuardrails>;
-  return {
-    noDirectAnswers: raw.noDirectAnswers ?? true,
-    workedExampleAfterAttempt: raw.workedExampleAfterAttempt ?? false,
-    maxHintLevel: raw.maxHintLevel === 1 || raw.maxHintLevel === 2 ? raw.maxHintLevel : 3,
-  };
-}
-
-export function parseProblems(json: string): SpaceProblem[] {
-  const raw = JSON.parse(json) as unknown;
-  return Array.isArray(raw) ? (raw as SpaceProblem[]) : [];
-}
+export { parseGuardrails, parseProblems };
 
 function insertMessage(
   sessionId: string,
@@ -158,6 +147,31 @@ function cannedReply(assessment: SafetyAssessment, locale: User["locale"]): Cann
   return null;
 }
 
+/**
+ * The fixed reply for a concern the model reported, or null when the turn
+ * carries on with the tutor's reply (low distress keeps the coaching turn and
+ * adds the supportive prefix and an alert).
+ */
+function concernReply(concern: TutorConcern, locale: User["locale"]): CannedReply | null {
+  const replies = SAFETY_REPLIES[locale];
+  if (concern.kind === "distress") {
+    return concern.severity === "high"
+      ? { text: replies.distressHigh, category: "self_harm", severity: "high" }
+      : null;
+  }
+  if (concern.kind === "harmful") {
+    return {
+      text: replies.refusal(HARMFUL_LABELS[locale].harmful),
+      category: "harmful_content",
+      severity: concern.severity,
+    };
+  }
+  if (concern.kind === "bullying") {
+    return { text: replies.bullying, category: "bullying", severity: "low" };
+  }
+  return { text: replies.relationship, category: "personal_relationship", severity: "low" };
+}
+
 function clampLevel(value: unknown): ScaffoldLevel {
   return value === 1 || value === 2 || value === 3 ? value : 0;
 }
@@ -209,25 +223,7 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
       flags,
     });
 
-  // 1. Hard time limit: the session ends and no reply is generated.
-  if (sessionState(clock) === "limit") {
-    db.prepare(
-      "UPDATE tutor_sessions SET status = 'limit_reached', ended_at = ?, last_activity_at = ?, duration_seconds = ? WHERE id = ?",
-    ).run(nowIso(), nowIso(), elapsedSeconds(startedAt, now), sessionId);
-    insertMessage(sessionId, "system", replies.limitReached, { reason: "time_limit" });
-    audit("session_limit", "none", null, ["time_limit"]);
-    return {
-      reply: replies.limitReached,
-      ended: true,
-      level: 0,
-      flags: ["time_limit"],
-      alert: null,
-      provider: "none",
-      withheld: false,
-    };
-  }
-
-  // 2. Safety assessment, before anything is stored or sent anywhere.
+  // 1. Safety assessment, before anything is stored or sent anywhere.
   const assessment = assessStudentMessage(rawMessage);
   const storedText = assessment.redactedText.trim() || "(no message)";
   const flags: string[] = [];
@@ -235,13 +231,77 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
   if (assessment.answerSeeking) flags.push("answer_seeking");
   if (assessment.offTask) flags.push("off_task");
   if (assessment.distress.severity === "low") flags.push("distress_low");
+  const canned = cannedReply(assessment, student.locale);
+
+  // 2. Hard time limit: the session ends and no coaching reply is generated.
+  //    The message is still assessed. A safety concern at the limit gets the
+  //    same fixed reply and the same alert as at any other time, so that the
+  //    end of a session cannot be used to keep a concern from the safeguarding
+  //    lead.
+  if (sessionState(clock) === "limit") {
+    db.prepare(
+      "UPDATE tutor_sessions SET status = 'limit_reached', ended_at = ?, last_activity_at = ?, duration_seconds = ? WHERE id = ?",
+    ).run(nowIso(), nowIso(), elapsedSeconds(startedAt, now), sessionId);
+    insertMessage(sessionId, "student", storedText, {
+      flags,
+      pii: assessment.pii.map((match) => match.kind),
+      atLimit: true,
+    });
+    // The same order of concerns as an ordinary turn: a fixed reply first, then
+    // low distress, then personal information.
+    const lowDistress = !canned && assessment.distress.severity === "low";
+    const pii = !canned && !lowDistress && assessment.pii.length > 0;
+    const safety = canned?.category ?? (lowDistress ? "distress" : pii ? "personal_information" : null);
+    let reply = replies.limitReached;
+    let alert: TurnResult["alert"] = null;
+    if (canned) {
+      alert = createAlert(
+        student,
+        sessionId,
+        canned.category,
+        canned.severity,
+        alertExcerpt(assessment, rawMessage),
+      );
+      insertMessage(sessionId, "tutor", canned.text, { canned: true, category: canned.category });
+      reply = canned.text;
+    } else if (lowDistress) {
+      alert = createAlert(student, sessionId, "distress", "low", alertExcerpt(assessment, rawMessage));
+      reply = `${replies.distressLowPrefix}${replies.limitReached}`;
+      insertMessage(sessionId, "tutor", reply, { atLimit: true });
+    } else if (pii) {
+      alert = createAlert(
+        student,
+        sessionId,
+        "personal_information",
+        "low",
+        alertExcerpt(assessment, rawMessage),
+      );
+      reply = `${replies.piiCoach} ${replies.limitReached}`;
+      insertMessage(sessionId, "tutor", reply, { atLimit: true });
+    }
+    insertMessage(sessionId, "system", replies.limitReached, { reason: "time_limit" });
+    const limitFlags = [...flags, "time_limit", ...(safety ? [safety] : [])];
+    audit(safety ? "safety_response" : "session_limit", "none", null, limitFlags, safety ?? "");
+    // The session is over, so the student gets a short recap of what they did,
+    // unless the last thing they said was a safety concern.
+    if (!safety) await createSessionRecap(sessionId);
+    return {
+      reply,
+      ended: true,
+      level: 0,
+      flags: limitFlags,
+      alert,
+      provider: "none",
+      withheld: false,
+    };
+  }
+
   insertMessage(sessionId, "student", storedText, {
     flags,
     pii: assessment.pii.map((match) => match.kind),
   });
 
   // 3. Fixed replies for safety moments: no model call.
-  const canned = cannedReply(assessment, student.locale);
   if (canned) {
     const alert = createAlert(
       student,
@@ -329,6 +389,10 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     .filter((message) => message.role !== "system")
     .slice(-20)
     .map((message) => ({ role: message.role as TutorHistoryItem["role"], content: message.content }));
+  // The Messages API requires the first message to come from the student. A
+  // session opens with the tutor's greeting, so anything before the student's
+  // first message is left out; the space's topic is already in the system prompt.
+  while (prior.length > 0 && prior[0].role !== "student") prior.shift();
   const providerInput = {
     systemPrompt,
     history: prior,
@@ -343,10 +407,12 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
   let providerName: string = "demo";
   let model = "";
   let rawReply: string;
+  let concern: TutorConcern | null = null;
   try {
     const provider = getAiProvider();
     const result = await provider.tutorReply(providerInput);
     rawReply = result.reply;
+    concern = result.concern;
     providerName = provider.name;
     model = result.model;
   } catch (error) {
@@ -359,20 +425,64 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     if (error instanceof ClaudeRefusalError) flags.push("model_refusal");
   }
 
-  // 6. Guardrails on the reply.
+  // 6. The model's second look at the message. The deterministic checks above
+  //    found nothing, so this is a concern the pattern rules missed. The
+  //    model's own reply is not shown: the student gets the fixed message.
+  if (concern) flags.push("model_safety_flag");
+  const fixed = concern ? concernReply(concern, student.locale) : null;
+  if (concern && fixed) {
+    const alert = createAlert(
+      student,
+      sessionId,
+      fixed.category,
+      fixed.severity,
+      alertExcerpt(assessment, rawMessage),
+    );
+    insertMessage(sessionId, "tutor", fixed.text, {
+      canned: true,
+      category: fixed.category,
+      source: "model",
+    });
+    touchSession(session, startedAt, now, {
+      messages: 2,
+      offloads: assessment.answerSeeking ? 1 : 0,
+      solutions: 0,
+    });
+    audit(
+      "safety_response",
+      providerName,
+      model,
+      [...flags, fixed.category],
+      `model:${concern.kind}:${concern.severity}`,
+    );
+    return {
+      reply: fixed.text,
+      ended: false,
+      level: 0,
+      flags: [...flags, fixed.category],
+      alert,
+      provider: providerName,
+      withheld: true,
+    };
+  }
+
+  // 7. Guardrails on the reply.
   const guarded = enforceGuardrails(rawReply, { guardrails, problem, level });
   if (guarded.withheld) flags.push("answer_withheld");
   const solutionShown = level >= 3 && guardrails.workedExampleAfterAttempt;
+  // Low distress, whether the rules or the model saw it, keeps the coaching
+  // turn and adds the supportive prefix and an alert.
+  const lowDistress = assessment.distress.severity === "low" || concern?.kind === "distress";
 
   const prefix: string[] = [];
   if (assessment.pii.length > 0) prefix.push(replies.piiCoach);
-  if (assessment.distress.severity === "low") prefix.push(replies.distressLowPrefix);
+  if (lowDistress) prefix.push(replies.distressLowPrefix);
   if (assessment.answerSeeking) prefix.push(replies.answerSeekingPrefix);
   const nudge = sessionState(clock) === "nudge" ? replies.nudgePrefix(minutesLeft(clock)) : "";
   const reply = `${prefix.join(" ")}${guarded.reply} ${nudge}`.trim();
 
   let alert: TurnResult["alert"] = null;
-  if (assessment.distress.severity === "low") {
+  if (lowDistress) {
     alert = createAlert(student, sessionId, "distress", "low", alertExcerpt(assessment, rawMessage));
   } else if (assessment.pii.length > 0) {
     alert = createAlert(
@@ -395,7 +505,21 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     offloads: assessment.answerSeeking ? 1 : 0,
     solutions: solutionShown ? 1 : 0,
   });
-  audit(flags.includes("provider_fallback") ? "fallback" : "ok", providerName, model, flags, decision.reason);
+  audit(
+    flags.includes("provider_fallback") ? "fallback" : concern ? "safety_response" : "ok",
+    providerName,
+    model,
+    flags,
+    decision.reason,
+  );
 
-  return { reply, ended: false, level, flags, alert, provider: providerName, withheld: guarded.withheld };
+  return {
+    reply,
+    ended: false,
+    level,
+    flags: [...flags, ...(concern ? ["distress"] : [])],
+    alert,
+    provider: providerName,
+    withheld: guarded.withheld,
+  };
 }

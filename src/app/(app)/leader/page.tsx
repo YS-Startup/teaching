@@ -24,6 +24,14 @@ const FEATURES: DictKey[] = [
   "translate",
   "explain",
   "announcement",
+  "session_summary",
+  "assignment_report",
+  "feedback_check",
+  "check_in",
+  "child_summary",
+  "differentiate",
+  "support_plan",
+  "session_recap",
 ].map((key) => `feature.${key}` as DictKey);
 
 export default async function LeaderDashboardPage() {

@@ -6,6 +6,7 @@ export interface TranscriptMessage {
   id: string;
   role: MessageRole;
   content: string;
+  meta?: Record<string, unknown>;
 }
 
 export interface TranscriptLabels {
@@ -13,6 +14,8 @@ export interface TranscriptLabels {
   teacher: string;
   tutor: string;
   conversation: string;
+  /** Label for the end-of-session recap, when one is present. */
+  recap?: string;
 }
 
 /**
@@ -54,7 +57,13 @@ export function Transcript({
               )}
             >
               <p className="mb-1 text-xs font-medium text-ink-2">
-                {message.role === "student" ? labels.student : message.role === "teacher" ? labels.teacher : labels.tutor}
+                {message.role === "student"
+                  ? labels.student
+                  : message.role === "teacher"
+                    ? labels.teacher
+                    : message.meta?.recap === true && labels.recap
+                      ? labels.recap
+                      : labels.tutor}
               </p>
               <p className="whitespace-pre-wrap">{message.content}</p>
             </div>

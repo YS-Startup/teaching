@@ -38,6 +38,7 @@ export function getDb(): DatabaseSync {
     db.exec(SCHEMA_SQL);
     ensureColumn(db, "tutor_sessions", "extra_minutes", "INTEGER NOT NULL DEFAULT 0");
     ensureColumn(db, "submissions", "ai_use_note", "TEXT");
+    ensureColumn(db, "messages", "reader_translated", "INTEGER NOT NULL DEFAULT 0");
     seedIfEmpty(db);
     globalThis.__brightPathDb = db;
   }

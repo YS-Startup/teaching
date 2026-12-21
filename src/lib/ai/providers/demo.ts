@@ -15,10 +15,12 @@ import type {
   LessonPlanInput,
   QuizDraft,
   QuizInput,
+  BuiltInToolName,
   ToolName,
   TranslateInput,
   Translation,
 } from "../tools";
+import { DEMO_FEATURE_TOOLS } from "./demo-features";
 import type { AiProvider, ToolRunResult, TutorReplyInput, TutorReplyOutput } from "./types";
 
 export const DEMO_MODEL = "demo-offline-v1";
@@ -87,7 +89,9 @@ function tutorReply(input: TutorReplyInput): TutorReplyOutput {
           : `Try this step: ${safeStep(problem, 1)} What do you get? If it is still stuck, ask the teacher to join.`;
     }
   }
-  return { reply, model: DEMO_MODEL };
+  // The offline provider has no second look at the message: the deterministic
+  // safety checks are the whole of it.
+  return { reply, model: DEMO_MODEL, concern: null };
 }
 
 /* ------------------------------------------------------------- lesson plan */
@@ -503,6 +507,12 @@ const PHRASEBOOK: Record<string, Partial<Record<Locale, string>>> = {
       es: "Gracias por reunirse conmigo hoy. Estos son los dos pasos que acordamos para Leo.",
       zh: "感谢您今天与我见面。以下是我们为 Leo 商定的两个步骤。",
     },
+  // A parent's reply in Spanish, for the teacher's side of the conversation.
+  [key(
+    "Gracias por su mensaje. Sofia ya se siente mejor y volverá a clases el lunes. ¿Podría enviarme las tareas que perdió?",
+  )]: {
+    en: "Thank you for your message. Sofia is feeling better and will be back in class on Monday. Could you send me the work she missed?",
+  },
 };
 
 function translate(p: TranslateInput): Translation {
@@ -744,7 +754,7 @@ function announcement(p: AnnouncementInput): AnnouncementDraft {
 
 /* ---------------------------------------------------------------- provider */
 
-const TOOLS: Record<ToolName, (payload: Record<string, unknown>) => unknown> = {
+const TOOLS: Record<BuiltInToolName, (payload: Record<string, unknown>) => unknown> = {
   lesson_plan: (payload) => lessonPlan(payload as unknown as LessonPlanInput),
   quiz: (payload) => quiz(payload as unknown as QuizInput),
   feedback: (payload) => feedback(payload as unknown as FeedbackInput),
@@ -754,12 +764,17 @@ const TOOLS: Record<ToolName, (payload: Record<string, unknown>) => unknown> = {
   announcement: (payload) => announcement(payload as unknown as AnnouncementInput),
 };
 
+const ALL_TOOLS: Record<ToolName, (payload: Record<string, unknown>) => unknown> = {
+  ...TOOLS,
+  ...DEMO_FEATURE_TOOLS,
+};
+
 export const demoProvider: AiProvider = {
   name: "demo",
   async tutorReply(input: TutorReplyInput): Promise<TutorReplyOutput> {
     return tutorReply(input);
   },
   async runTool(tool: ToolName, payload: Record<string, unknown>): Promise<ToolRunResult> {
-    return { data: TOOLS[tool](payload), model: DEMO_MODEL };
+    return { data: ALL_TOOLS[tool](payload), model: DEMO_MODEL };
   },
 };

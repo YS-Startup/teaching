@@ -1099,6 +1099,24 @@ function seed(db: DatabaseSync): void {
     isoAgo(0, 3),
   );
 
+  // A parent's reply in Spanish, not yet translated: the teacher can ask for a
+  // machine translation from the inbox.
+  insertMessage.run(
+    "fam_6",
+    SCHOOL_ID,
+    "par_rosa",
+    "tch_rivera",
+    "stu_sofia",
+    "Re: Sofia's attendance",
+    "Gracias por su mensaje. Sofia ya se siente mejor y volverá a clases el lunes. ¿Podría enviarme las tareas que perdió?",
+    null,
+    "es",
+    null,
+    0,
+    null,
+    isoAgo(0, 2),
+  );
+
   // Announcements, with translations for families
   insertAnnouncement.run(
     "ann_reading",

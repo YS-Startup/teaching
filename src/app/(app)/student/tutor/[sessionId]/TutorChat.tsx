@@ -1,9 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
-import { Button, inputClasses } from "@/components/ui/Button";
+import { Button, ButtonLink, inputClasses } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Transcript } from "@/components/tutor/Transcript";
@@ -18,7 +17,6 @@ const POLL_MS = 15_000;
  */
 export function TutorChat({ initial, disclosure }: { initial: SessionView; disclosure: string }) {
   const { t } = useLanguage();
-  const router = useRouter();
   const [session, setSession] = useState(initial);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,9 +78,9 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
     if (!ok) setInput(text);
   }
 
+  // Stay on the page: the ended session shows the recap of what the student did.
   async function end() {
-    const ok = await post(`/api/tutor/sessions/${session.id}/end`);
-    if (ok) router.push("/student/tutor");
+    await post(`/api/tutor/sessions/${session.id}/end`);
   }
 
   return (
@@ -114,6 +112,7 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
           teacher: t("tutor.teacher"),
           tutor: `${t("app.name")} · AI`,
           conversation: t("tutor.transcript"),
+          recap: `${t("app.name")} · AI · ${t("ai.recap")}`,
         }}
       />
 
@@ -162,7 +161,12 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
           </div>
         </form>
       ) : (
-        <p className="mt-4 text-ink-2">{t("tutor.ended")}</p>
+        <div className="mt-4 space-y-3">
+          <p className="text-ink-2">{t("tutor.ended")}</p>
+          <ButtonLink href="/student/tutor" variant="secondary">
+            {t("ai.backToTutor")}
+          </ButtonLink>
+        </div>
       )}
     </div>
   );

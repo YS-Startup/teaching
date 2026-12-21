@@ -10,6 +10,7 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AiLabel } from "@/components/ui/Card";
 import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
+import { AssignmentReport } from "@/components/ai/AssignmentReport";
 import type { ClassAssignmentView, ClassStudentView } from "@/lib/services/teacher";
 
 export default async function TeacherClassPage({ params }: { params: Promise<{ id: string }> }) {
@@ -141,6 +142,14 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
             rows={detail.assignments}
             rowKey={(row) => row.id}
             empty={<EmptyState title={t("common.noItems")} />}
+          />
+          <AssignmentReport
+            assignments={detail.assignments.map((assignment) => ({
+              id: assignment.id,
+              title: assignment.title,
+              submitted: assignment.submitted,
+              assigned: assignment.assigned,
+            }))}
           />
         </Card>
       </section>

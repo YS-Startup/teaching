@@ -1,6 +1,6 @@
 import { getDb, newId, nowIso } from "@/lib/db/connection";
 import { findUserById } from "@/lib/auth/user";
-import { parseGuardrails, parseProblems } from "@/lib/ai/tutor";
+import { parseGuardrails, parseProblems } from "@/lib/ai/space";
 import { SAFETY_REPLIES } from "@/lib/ai/responses";
 import { effectiveLimitMinutes, elapsedSeconds, minutesLeft, sessionState, type SessionState } from "@/lib/ai/session";
 import { logAiAction } from "./audit";

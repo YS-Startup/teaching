@@ -24,6 +24,7 @@ export async function POST(request: Request): Promise<Response> {
     translatedBody?: unknown;
     targetLocale?: unknown;
     aiAssisted?: unknown;
+    bodyLocale?: unknown;
   }>(request);
   try {
     const result = sendMessage(auth.user, {
@@ -34,6 +35,7 @@ export async function POST(request: Request): Promise<Response> {
       translatedBody: typeof body.translatedBody === "string" ? text(body.translatedBody, 4000) : null,
       targetLocale: isLocale(body.targetLocale) ? body.targetLocale : null,
       aiAssisted: body.aiAssisted === true,
+      bodyLocale: isLocale(body.bodyLocale) ? body.bodyLocale : null,
     });
     return json(result, 201);
   } catch (error) {

@@ -4,6 +4,7 @@ import { listTeacherClasses } from "@/lib/services/teacher";
 import { addDays, todayISO } from "@/lib/domain/dates";
 import { PageHeader } from "@/components/ui/Card";
 import { PlannerForm } from "./PlannerForm";
+import { DifferentiateForm } from "./DifferentiateForm";
 
 export default async function TeacherPlannerPage() {
   const user = await requirePageUser(["teacher"]);
@@ -14,6 +15,9 @@ export default async function TeacherPlannerPage() {
     <>
       <PageHeader title={t("planner.title")} description={t("planner.subtitle")} />
       <PlannerForm classes={classes} defaultDueDate={addDays(todayISO(), 7)} />
+      <div className="mt-8">
+        <DifferentiateForm classes={classes} />
+      </div>
     </>
   );
 }

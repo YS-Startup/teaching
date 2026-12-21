@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { AiDraftHeading } from "@/components/ai/SummaryList";
 
 /**
  * Create or update a student's support plan. The suggested tier is only a
@@ -25,8 +26,41 @@ export function InterventionForm({
   const [goal, setGoal] = useState(initial?.goal ?? "");
   const [strategy, setStrategy] = useState(initial?.strategy ?? "");
   const [busy, setBusy] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [checkIn, setCheckIn] = useState<string | null>(null);
+
+  /**
+   * Fill the goal and strategy with a draft made from the factors shown.
+   * Nothing is saved until the educator presses save.
+   */
+  async function draft() {
+    setDrafting(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const response = await fetch("/api/leader/ai/support-plan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ studentId }),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { data?: { goal: string; strategy: string; checkIn: string }; error?: { message?: string } }
+        | null;
+      if (!response.ok || !body?.data) {
+        setError(body?.error?.message ?? t("error.generic"));
+        return;
+      }
+      setGoal(body.data.goal);
+      setStrategy(body.data.strategy);
+      setCheckIn(body.data.checkIn);
+    } catch {
+      setError(t("error.generic"));
+    } finally {
+      setDrafting(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -65,7 +99,14 @@ export function InterventionForm({
         </Field>
         <div className="sm:col-span-2">
           <Field label={t("leader.goal")} htmlFor={`goal-${studentId}`} required>
-            <input id={`goal-${studentId}`} value={goal} onChange={(event) => setGoal(event.target.value)} className={inputClasses} required />
+            <input
+            id={`goal-${studentId}`}
+            value={goal}
+            onChange={(event) => setGoal(event.target.value)}
+            className={inputClasses}
+            disabled={drafting}
+            required
+          />
           </Field>
         </div>
       </div>
@@ -76,12 +117,41 @@ export function InterventionForm({
           value={strategy}
           onChange={(event) => setStrategy(event.target.value)}
           className={inputClasses}
+          disabled={drafting}
           required
         />
       </Field>
-      <Button type="submit" size="sm" disabled={busy || !goal.trim() || !strategy.trim()}>
-        {t("leader.savePlan")}
-      </Button>
+      {goal.trim() || strategy.trim() ? (
+        <p id={`draft-plan-hint-${studentId}`} className="text-sm text-ink-2">
+          {t("ai.draftPlanHint")}
+        </p>
+      ) : null}
+      {checkIn ? (
+        <div role="status" className="space-y-2 rounded-md border border-line bg-surface-2 p-3">
+          <AiDraftHeading title={t("ai.draftPlanNote")} />
+          <p className="text-sm text-ink">
+            <span className="font-medium">{t("ai.planCheckIn")}:</span> {checkIn}
+          </p>
+          <p className="text-sm text-ink-2">{t("ai.planCaution")}</p>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {/* A draft only ever fills empty fields: it never replaces a plan an educator has written.
+            The fields are locked while the draft is being made, so nothing typed meanwhile is lost. */}
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={draft}
+          disabled={busy || drafting || Boolean(goal.trim()) || Boolean(strategy.trim())}
+          aria-busy={drafting}
+          aria-describedby={goal.trim() || strategy.trim() ? `draft-plan-hint-${studentId}` : undefined}
+        >
+          {t("ai.draftPlan")}
+        </Button>
+        <Button type="submit" size="sm" disabled={busy || drafting || !goal.trim() || !strategy.trim()}>
+          {t("leader.savePlan")}
+        </Button>
+      </div>
       {saved ? (
         <p role="status" className="text-sm text-good-ink">
           {t("leader.planSaved")}

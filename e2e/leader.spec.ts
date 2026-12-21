@@ -28,6 +28,20 @@ test.describe("school leader", () => {
     await expect(page.getByText("Support plan saved.")).toBeVisible();
   });
 
+  test("drafts a support plan from the factors, and decides for themselves", async ({ page }) => {
+    await signIn(page, "leader");
+    await page.goto("/leader/early-warning");
+    const student = page.getByRole("main").getByRole("listitem").filter({ hasText: "No support plan yet" }).first();
+    // Exact, so a review note that happens to contain the words is not matched as well.
+    await student.getByText("No support plan yet", { exact: true }).click();
+    await student.getByRole("button", { name: "Draft with AI" }).click();
+
+    // The draft fills the fields and says what it is; nothing is saved until the leader saves.
+    await expect(student.getByLabel("Goal (required)")).not.toHaveValue("");
+    await expect(student.getByText("The factors show what the data says, not why.")).toBeVisible();
+    await expect(student.getByText("Support plan saved.")).toHaveCount(0);
+  });
+
   test("acknowledges a safety alert with a note", async ({ page }) => {
     await signIn(page, "leader");
     await page.goto("/leader/safety");

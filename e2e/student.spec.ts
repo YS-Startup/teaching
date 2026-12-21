@@ -44,6 +44,12 @@ test.describe("student", () => {
     await expect(page.getByText("Your teacher has been asked to join")).toBeVisible();
 
     await page.getByRole("button", { name: "End session" }).click();
+    // The student stays on the page to read a short recap of what they did. It states no answer.
+    await expect(page.getByText("Session recap")).toBeVisible();
+    await expect(log).toContainText("You worked on adding fractions with unlike denominators");
+    await expect(log).not.toContainText("3/4");
+
+    await page.getByRole("link", { name: "Back to the study partner" }).click();
     await expect(page).toHaveURL(/\/student\/tutor$/);
   });
 

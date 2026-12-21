@@ -1,10 +1,11 @@
-import { getAiProvider } from "./providers";
 import type {
   Audience,
   Locale,
   Question,
   RubricCriterion,
 } from "@/lib/types";
+import type { FeatureToolName } from "./feature-tools";
+import { run, type ToolOutput } from "./run";
 
 /**
  * Teacher, leader and parent tools. Every result is a draft for a person to
@@ -12,7 +13,13 @@ import type {
  * structured model output, and a validator that checks the model's result.
  */
 
-export type ToolName =
+// The schemas and the runner have their own modules, so a provider can read a
+// schema without a cycle through this file. They are re-exported here because
+// this is where the tools are defined.
+export { TOOL_SCHEMAS } from "./schemas";
+export { AiToolError, run, type ToolOutput } from "./run";
+
+export type BuiltInToolName =
   | "lesson_plan"
   | "quiz"
   | "feedback"
@@ -21,7 +28,10 @@ export type ToolName =
   | "explain"
   | "announcement";
 
-export const TOOL_LABELS: Record<ToolName, string> = {
+/** Every tool a provider can run: the seven built in here, and the feature tools. */
+export type ToolName = BuiltInToolName | FeatureToolName;
+
+export const TOOL_LABELS: Record<BuiltInToolName, string> = {
   lesson_plan: "Lesson plan draft",
   quiz: "Quiz draft",
   feedback: "Feedback draft",
@@ -129,15 +139,6 @@ export interface AnnouncementDraft {
   body: string;
 }
 
-export interface ToolOutput<T> {
-  data: T;
-  provider: "demo" | "claude";
-  model: string;
-  /** True when the configured provider failed and the offline provider stepped in. */
-  fallback: boolean;
-  aiGenerated: true;
-}
-
 function str(value: unknown): value is string {
   return typeof value === "string";
 }
@@ -224,164 +225,6 @@ export function isExplanation(value: unknown): value is Explanation {
 
 export function isAnnouncementDraft(value: unknown): value is AnnouncementDraft {
   return isObject(value) && str(value.title) && str(value.body);
-}
-
-/** JSON schemas for structured output. Every property is required. */
-export const TOOL_SCHEMAS: Record<ToolName, Record<string, unknown>> = {
-  lesson_plan: {
-    type: "object",
-    additionalProperties: false,
-    required: ["title", "objective", "materials", "warmUp", "activities", "differentiation", "exitTicket"],
-    properties: {
-      title: { type: "string" },
-      objective: { type: "string" },
-      materials: { type: "array", items: { type: "string" } },
-      warmUp: { type: "string" },
-      activities: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["minutes", "title", "description"],
-          properties: {
-            minutes: { type: "integer" },
-            title: { type: "string" },
-            description: { type: "string" },
-          },
-        },
-      },
-      differentiation: {
-        type: "object",
-        additionalProperties: false,
-        required: ["support", "extension"],
-        properties: { support: { type: "string" }, extension: { type: "string" } },
-      },
-      exitTicket: { type: "string" },
-    },
-  },
-  quiz: {
-    type: "object",
-    additionalProperties: false,
-    required: ["title", "description", "questions", "rubric"],
-    properties: {
-      title: { type: "string" },
-      description: { type: "string" },
-      questions: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["id", "type", "prompt", "points", "options", "correctIndex", "acceptedAnswers", "hint", "explanation"],
-          properties: {
-            id: { type: "string" },
-            type: { type: "string", enum: ["multiple_choice", "short_answer"] },
-            prompt: { type: "string" },
-            points: { type: "integer" },
-            options: { type: "array", items: { type: "string" } },
-            correctIndex: { type: ["integer", "null"] },
-            acceptedAnswers: { type: "array", items: { type: "string" } },
-            hint: { type: "string" },
-            explanation: { type: "string" },
-          },
-        },
-      },
-      rubric: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["id", "criterion", "lookFor"],
-          properties: {
-            id: { type: "string" },
-            criterion: { type: "string" },
-            lookFor: { type: "string" },
-          },
-        },
-      },
-    },
-  },
-  feedback: {
-    type: "object",
-    additionalProperties: false,
-    required: ["strengths", "nextSteps", "comment"],
-    properties: {
-      strengths: { type: "string" },
-      nextSteps: { type: "string" },
-      comment: { type: "string" },
-    },
-  },
-  improve_message: {
-    type: "object",
-    additionalProperties: false,
-    required: ["text", "changes"],
-    properties: {
-      text: { type: "string" },
-      changes: { type: "array", items: { type: "string" } },
-    },
-  },
-  translate: {
-    type: "object",
-    additionalProperties: false,
-    required: ["text", "targetLocale", "machine", "available"],
-    properties: {
-      text: { type: "string" },
-      targetLocale: { type: "string", enum: ["en", "es", "zh"] },
-      machine: { type: "boolean", enum: [true] },
-      available: { type: "boolean" },
-    },
-  },
-  explain: {
-    type: "object",
-    additionalProperties: false,
-    required: ["explanation", "examples", "questionsToAsk"],
-    properties: {
-      explanation: { type: "string" },
-      examples: { type: "array", items: { type: "string" } },
-      questionsToAsk: { type: "array", items: { type: "string" } },
-    },
-  },
-  announcement: {
-    type: "object",
-    additionalProperties: false,
-    required: ["title", "body"],
-    properties: { title: { type: "string" }, body: { type: "string" } },
-  },
-};
-
-export class AiToolError extends Error {}
-
-async function run<T>(
-  tool: ToolName,
-  payload: Record<string, unknown>,
-  isValid: (value: unknown) => value is T,
-): Promise<ToolOutput<T>> {
-  const configured = getAiProvider();
-  try {
-    const result = await configured.runTool(tool, payload);
-    if (!isValid(result.data)) {
-      throw new AiToolError(`${tool}: provider returned an unexpected shape`);
-    }
-    return {
-      data: result.data,
-      provider: configured.name,
-      model: result.model,
-      fallback: false,
-      aiGenerated: true,
-    };
-  } catch (error) {
-    if (configured.name === "demo") throw error;
-    // A configured provider failed. Fall back so the teacher still gets a draft.
-    const { demoProvider } = await import("./providers/demo");
-    const result = await demoProvider.runTool(tool, payload);
-    if (!isValid(result.data)) throw new AiToolError(`${tool}: fallback returned an unexpected shape`);
-    return {
-      data: result.data,
-      provider: "demo",
-      model: result.model,
-      fallback: true,
-      aiGenerated: true,
-    };
-  }
 }
 
 export function draftLessonPlan(input: LessonPlanInput): Promise<ToolOutput<LessonPlanDraft>> {

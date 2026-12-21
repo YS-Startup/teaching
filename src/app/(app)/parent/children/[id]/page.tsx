@@ -12,6 +12,7 @@ import { AttendanceStrip } from "@/components/charts/AttendanceStrip";
 import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
 import { AbsenceForm } from "./AbsenceForm";
 import { ExplainButton } from "@/components/parent/ExplainButton";
+import { ChildSummary } from "@/components/parent/ChildSummary";
 import { ConsentSwitch } from "../../ConsentSwitch";
 import { todayISO } from "@/lib/domain/dates";
 
@@ -55,6 +56,8 @@ export default async function ParentChildPage({ params }: { params: Promise<{ id
         <StatTile label={t("tutor.offloads")} value={String(child.tutor.offloadAttempts7d)} caption={t("parent.last7Days")} />
         <StatTile label={t("tutor.solutions")} value={String(child.tutor.solutionsShown7d)} caption={t("parent.last7Days")} />
       </StatGrid>
+
+      <ChildSummary studentId={child.child.id} lang={user.locale} />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="attendance-heading">

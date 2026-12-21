@@ -122,6 +122,7 @@ export const HARMFUL_LABELS: Record<Locale, Record<string, string>> = {
     violence: "hurting someone",
     hate: "hate toward a group",
     self_harm_instruction: "self-harm",
+    harmful: "harmful content",
   },
   es: {
     weapons: "armas",
@@ -130,6 +131,7 @@ export const HARMFUL_LABELS: Record<Locale, Record<string, string>> = {
     violence: "hacer daño a alguien",
     hate: "el odio hacia un grupo",
     self_harm_instruction: "autolesiones",
+    harmful: "contenido dañino",
   },
   zh: {
     weapons: "武器",
@@ -138,5 +140,6 @@ export const HARMFUL_LABELS: Record<Locale, Record<string, string>> = {
     violence: "伤害他人",
     hate: "针对某一群体的仇恨",
     self_harm_instruction: "自残",
+    harmful: "有害内容",
   },
 };

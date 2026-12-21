@@ -53,8 +53,12 @@ The end-to-end run uses the Chromium build that matches `@playwright/test` 1.63.
 ## AI provider
 
 The app works offline with a built-in, deterministic provider, so the demo and every test run without a network
-or an API key. To use a real model, set `ANTHROPIC_API_KEY` (or run `ant auth login`); with `AI_PROVIDER=auto`
-(the default) the app then uses Claude through the official Anthropic SDK, model `claude-opus-5-5`. If the
+or an API key. With Claude, a tutor turn is a structured answer that also reports whether the model saw a safety
+concern the pattern rules missed; the reply is then replaced by a fixed message and an alert is raised
+(see `docs/06-ai-safety-and-privacy.md`). To use a real model, set `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`; with `AI_PROVIDER=auto`
+(the default) the app then uses Claude through the official Anthropic SDK, model `claude-opus-5-5`. Those two
+variables are the only way to enable it: a profile from `ant auth login` is not read, and with
+`AI_PROVIDER=claude` and neither variable set the app logs a warning and stays on the offline provider. If the
 provider fails on a turn, the offline provider answers that turn and the fallback is recorded.
 
 | Variable | Default | Meaning |
@@ -125,6 +129,7 @@ e2e/             Playwright specs
 5. [Testing strategy](docs/05-testing.md) — what each layer proves and how to run it
 6. [AI safety, privacy and governance](docs/06-ai-safety-and-privacy.md) — responsibilities, classifier, escalation, data minimisation, gaps
 7. [Tools landscape](docs/07-tools-landscape.md) — what other products automate for each role, in the US and in Chinese K-12, and what the evidence says
+8. [Top ten AI features](docs/08-ai-features.md) — the ten features added after the first release, what each sends to a model, and what each is not
 
 ## Known limits
 

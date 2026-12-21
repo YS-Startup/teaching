@@ -10,6 +10,7 @@ import { dateTime } from "@/lib/format";
 import { LOCALE_NAMES, LOCALES, type Locale, type Role } from "@/lib/types";
 import { ExplainButton } from "@/components/parent/ExplainButton";
 import type { Contact, MessageView } from "@/lib/services/messages";
+import type { CheckInFact } from "@/lib/ai/feature-tools";
 import type { DictKey } from "@/lib/i18n/translate";
 
 interface Viewer {
@@ -18,7 +19,15 @@ interface Viewer {
   locale: Locale;
 }
 
-function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer }) {
+function MessageCard({
+  message,
+  viewer,
+  onTranslated,
+}: {
+  message: MessageView;
+  viewer: Viewer;
+  onTranslated: (id: string, text: string, locale: Locale) => void;
+}) {
   const { t } = useLanguage();
   const isRecipient = message.recipientId === viewer.id;
   const hasTranslation = Boolean(message.translatedBody) && message.targetLocale !== null;
@@ -28,6 +37,37 @@ function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer
   const [showTranslation, setShowTranslation] = useState(preferTranslation);
   const showTranslated = hasTranslation && showTranslation;
   const primary = showTranslated ? message.translatedBody : message.body;
+  const [translateBusy, setTranslateBusy] = useState(false);
+  const [translateNote, setTranslateNote] = useState<string | null>(null);
+  // A message the reader received, in another language, with no translation in the reader's own.
+  const canTranslate =
+    isRecipient && message.sourceLocale !== viewer.locale && message.targetLocale !== viewer.locale;
+
+  /** Ask for a translation into the reader's language. The original is kept. */
+  async function translate() {
+    setTranslateBusy(true);
+    setTranslateNote(null);
+    try {
+      const response = await fetch(`/api/messages/${message.id}/translate`, { method: "POST" });
+      const payload = (await response.json().catch(() => null)) as
+        | { data?: { text: string; targetLocale: Locale; available: boolean }; error?: { message?: string } }
+        | null;
+      if (!response.ok || !payload?.data) {
+        setTranslateNote(payload?.error?.message ?? t("error.generic"));
+        return;
+      }
+      if (!payload.data.available) {
+        setTranslateNote(t("ai.translationUnavailable"));
+        return;
+      }
+      onTranslated(message.id, payload.data.text, payload.data.targetLocale);
+      setShowTranslation(true);
+    } catch {
+      setTranslateNote(t("error.generic"));
+    } finally {
+      setTranslateBusy(false);
+    }
+  }
 
   return (
     <li className="rounded-lg border border-line bg-surface p-4">
@@ -41,6 +81,7 @@ function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer
         {message.studentName ? `${message.studentName} · ` : ""}
         {message.subject}
       </p>
+      {/* "AI draft" says the sender wrote the message with AI. A translation the reader asked for does not change that. */}
       {message.aiAssisted ? (
         <p className="mt-1">
           <AiLabel>{t("common.aiDraft")}</AiLabel>
@@ -52,7 +93,7 @@ function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer
       {hasTranslation ? (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           {showTranslated ? (
-            message.aiAssisted ? (
+            message.aiAssisted || message.readerTranslated ? (
               <AiLabel>{t("common.machineTranslation")}</AiLabel>
             ) : (
               // The school's own wording in the family's language, not a machine translation.
@@ -69,6 +110,23 @@ function MessageCard({ message, viewer }: { message: MessageView; viewer: Viewer
             {showTranslated ? t("common.showOriginal") : t("common.showTranslation")}
           </button>
         </div>
+      ) : null}
+      {canTranslate ? (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => void translate()}
+            disabled={translateBusy}
+            className="min-h-9 rounded-md px-1 text-sm text-brand underline underline-offset-2"
+          >
+            {t("ai.translateMessage")}
+          </button>
+        </div>
+      ) : null}
+      {translateNote ? (
+        <p role="status" className="mt-2 text-sm text-ink-2">
+          {translateNote}
+        </p>
       ) : null}
       {isRecipient && !message.readAt ? (
         <p className="mt-2 text-xs font-medium text-brand-strong">{t("messages.unread")}</p>
@@ -101,6 +159,40 @@ export function MessagesView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [facts, setFacts] = useState<CheckInFact[]>([]);
+  const [draftLocale, setDraftLocale] = useState<Locale | null>(null);
+
+  /** One fact of a check-in draft, in the reader's language. */
+  function describeFact(fact: CheckInFact): string {
+    switch (fact.kind) {
+      case "absent_days":
+        return t("ai.fact.absent", { count: fact.days });
+      case "late_days":
+        return t("ai.fact.late", { count: fact.days });
+      case "missing_work":
+        return t("ai.fact.missing", { titles: fact.titles.join(", ") });
+      case "due_soon":
+        return t("ai.fact.due", { count: fact.count });
+      case "tutor_minutes":
+        return t("ai.fact.tutor", { count: fact.minutes });
+      default:
+        return t("ai.fact.onTrack");
+    }
+  }
+
+  const selectedContact = contacts.find(
+    (contact) => `${contact.id}|${contact.studentId ?? ""}` === recipient,
+  );
+  // A teacher can draft a check-in about a student they teach, in the family's language.
+  const canCheckIn = viewer.role === "teacher" && Boolean(selectedContact?.studentId);
+
+  function applyTranslation(id: string, text: string, locale: Locale) {
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === id ? { ...message, translatedBody: text, targetLocale: locale, readerTranslated: true } : message,
+      ),
+    );
+  }
 
   // Opening the inbox marks unread messages as read.
   useEffect(() => {
@@ -148,6 +240,38 @@ export function MessagesView({
     }
   }
 
+  /** Fill the message with a draft built from the student's attendance and work record. */
+  async function draftCheckIn() {
+    if (!selectedContact?.studentId) return;
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const response = await fetch("/api/teacher/ai/check-in", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ studentId: selectedContact.studentId, recipientId: selectedContact.id }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { data?: { subject: string; body: string }; facts?: CheckInFact[]; error?: { message?: string } }
+        | null;
+      if (!response.ok || !payload?.data) {
+        setError(payload?.error?.message ?? t("error.generic"));
+        return;
+      }
+      setSubject(payload.data.subject);
+      setBody(payload.data.body);
+      setFacts(payload.facts ?? []);
+      setDraftLocale(selectedContact.locale);
+      setChanges([]);
+      setTranslation(null);
+    } catch {
+      setError(t("error.generic"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!recipient || !body.trim()) return;
@@ -166,7 +290,9 @@ export function MessagesView({
           body,
           translatedBody: translation?.text ?? null,
           targetLocale: translation?.locale ?? null,
-          aiAssisted: changes.length > 0 || Boolean(translation),
+          // A check-in is written in the family's language, and it is an AI draft until the teacher sends it.
+          bodyLocale: draftLocale,
+          aiAssisted: changes.length > 0 || Boolean(translation) || facts.length > 0,
         }),
       });
       const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
@@ -183,6 +309,8 @@ export function MessagesView({
       setBody("");
       setTranslation(null);
       setChanges([]);
+      setFacts([]);
+      setDraftLocale(null);
       setStatus(t("messages.sent"));
     } catch {
       setError(t("error.generic"));
@@ -202,7 +330,7 @@ export function MessagesView({
         ) : (
           <ul className="space-y-3">
             {messages.map((message) => (
-              <MessageCard key={message.id} message={message} viewer={viewer} />
+              <MessageCard key={message.id} message={message} viewer={viewer} onTranslated={applyTranslation} />
             ))}
           </ul>
         )}
@@ -213,7 +341,23 @@ export function MessagesView({
           <CardHeader title={<span id="compose-heading">{t("messages.compose")}</span>} />
           <form onSubmit={send} className="space-y-4">
             <Field label={t("messages.to")} htmlFor="recipient" required>
-              <select id="recipient" value={recipient} onChange={(event) => setRecipient(event.target.value)} className={inputClasses}>
+              <select
+                id="recipient"
+                value={recipient}
+                onChange={(event) => {
+                  setRecipient(event.target.value);
+                  // A check-in draft was written from the previous family's record:
+                  // it must not be sent to this one, so it is cleared with its facts and language.
+                  if (facts.length > 0) {
+                    setSubject("");
+                    setBody("");
+                  }
+                  setFacts([]);
+                  setDraftLocale(null);
+                }}
+                disabled={busy}
+                className={inputClasses}
+              >
                 {contacts.map((contact) => (
                   <option key={`${contact.id}|${contact.studentId ?? ""}`} value={`${contact.id}|${contact.studentId ?? ""}`}>
                     {contact.name} ({t(`role.${contact.role}` as DictKey)})
@@ -226,10 +370,23 @@ export function MessagesView({
               <input id="subject" value={subject} onChange={(event) => setSubject(event.target.value)} className={inputClasses} />
             </Field>
             <Field label={t("messages.body")} htmlFor="body" required>
-              <textarea id="body" rows={5} value={body} onChange={(event) => setBody(event.target.value)} className={inputClasses} required />
+              <textarea
+                id="body"
+                rows={5}
+                value={body}
+                lang={draftLocale ?? undefined}
+                onChange={(event) => setBody(event.target.value)}
+                className={inputClasses}
+                required
+              />
             </Field>
 
             <div className="flex flex-wrap items-end gap-2">
+              {viewer.role === "teacher" ? (
+                <Button variant="secondary" size="sm" onClick={() => void draftCheckIn()} disabled={busy || !canCheckIn}>
+                  {t("ai.checkIn")}
+                </Button>
+              ) : null}
               <Button variant="secondary" size="sm" onClick={() => callAi("improve")} disabled={busy || !body.trim()}>
                 {t("messages.improve")}
               </Button>
@@ -262,6 +419,21 @@ export function MessagesView({
                 <ul className="mt-1 list-disc pl-5 text-ink-2">
                   {changes.map((change) => (
                     <li key={change}>{change}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {facts.length > 0 ? (
+              <div className="rounded-md bg-surface-2 p-3 text-sm">
+                <p className="font-medium text-ink">
+                  <AiLabel>{t("common.aiDraft")}</AiLabel> {t("ai.checkInTitle")}
+                </p>
+                <p className="mt-1 text-ink-2">{t("ai.checkInNote")}</p>
+                <p className="mt-2 font-medium text-ink">{t("ai.checkInFacts")}</p>
+                <ul className="mt-1 list-disc pl-5 text-ink-2">
+                  {facts.map((fact) => (
+                    <li key={fact.kind}>{describeFact(fact)}</li>
                   ))}
                 </ul>
               </div>
