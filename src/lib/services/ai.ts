@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db/connection";
 import { findUserById } from "@/lib/auth/user";
 import { addDays, todayInZone } from "@/lib/domain/dates";
-import { findFeedbackFlags, type FeedbackFlag } from "@/lib/domain/feedback-language";
+import { findFeedbackFlags, reviseFeedback, type FeedbackFlag } from "@/lib/domain/feedback-language";
 import { gradeAnswer } from "@/lib/domain/grades";
 import { solvedProblems } from "@/lib/ai/problems";
 import { createSessionRecap } from "@/lib/ai/recap";
@@ -33,9 +33,11 @@ import type { AttendanceStatus, Question, User } from "@/lib/types";
  * audit row. Pages and API routes call these; nothing here is reachable
  * without a signed-in user and a relationship to the student.
  *
- * Every result is a draft for a person to review, with two exceptions that are shown at
- * once: the session recap, which is a coaching turn in the transcript, and a message
- * translation, which is stored beside the original and labelled as a machine translation.
+ * Every result is a draft for a person to review, with three exceptions that are shown at
+ * once: the session recap, which is a coaching turn in the transcript, a message
+ * translation, which is stored beside the original and labelled as a machine translation,
+ * and the child summary, which restates for a family only what that family can already see
+ * and is labelled as written by AI.
  */
 
 export class AiFeatureError extends Error {
@@ -294,15 +296,19 @@ export async function checkFeedbackDraft(teacher: User, submissionId: string, co
     ...floor,
     ...result.data.flags.filter((flag) => !seen.has(flag.phrase.toLowerCase())),
   ];
+  // The suggested revision must not put back wording the rules flagged. The
+  // model's revision goes through the same rule-based pass as the teacher's
+  // own comment, so anything flagged is swapped or marked for rewriting.
+  const revised = floor.length > 0 ? reviseFeedback(result.data.revised) : result.data.revised;
   const output = audited(teacher, "feedback_check", result, detail.assignmentTitle, [
     ...new Set(flags.map((flag) => flag.kind)),
   ]);
-  return { ...output, data: { ...result.data, flags } };
+  return { ...output, data: { ...result.data, flags, revised } };
 }
 
 /* ---------------------------------------------------------------- check-in */
 
-function checkInFacts(studentId: string, today: string): CheckInFact[] {
+function checkInFacts(studentId: string, teacherId: string, today: string): CheckInFact[] {
   const db = getDb();
   const since = addDays(today, -30);
   const attendance = db
@@ -315,15 +321,20 @@ function checkInFacts(studentId: string, today: string): CheckInFact[] {
   const absent = count(["absent", "excused"]);
   const late = count(["late"]);
 
+  // Only the work set in this teacher's own classes. A message from one
+  // teacher that names another teacher's assignment cannot be explained or
+  // checked by the person sending it.
   const work = (from: string, to: string, limit: number) =>
     db
       .prepare(
-        `SELECT a.title, a.due_date FROM submissions s JOIN assignments a ON a.id = s.assignment_id
-         WHERE s.student_id = ? AND s.status = 'assigned' AND a.status = 'published'
+        `SELECT a.title, a.due_date FROM submissions s
+         JOIN assignments a ON a.id = s.assignment_id
+         JOIN classes c ON c.id = a.class_id
+         WHERE s.student_id = ? AND c.teacher_id = ? AND s.status = 'assigned' AND a.status = 'published'
            AND a.due_date >= ? AND a.due_date <= ?
          ORDER BY a.due_date LIMIT ?`,
       )
-      .all(studentId, from, to, limit) as unknown as { title: string; due_date: string }[];
+      .all(studentId, teacherId, from, to, limit) as unknown as { title: string; due_date: string }[];
   // Work due today is still due, not missing: it is counted as due soon.
   const missing = work("0000-01-01", addDays(today, -1), 3).map((row) => row.title);
   const dueSoon = work(today, addDays(today, 7), 100).length;
@@ -347,7 +358,8 @@ function checkInFacts(studentId: string, today: string): CheckInFact[] {
 
 /**
  * Draft a short message to a family about one student, in the family's
- * language, from the attendance and work record. The draft may say only what
+ * language, from the attendance record and the work set in the teacher's own
+ * classes. The draft may say only what
  * is in the returned facts: no risk level, no behaviour, no score. The
  * teacher reads and edits it, then sends it from the messages page.
  */
@@ -382,7 +394,7 @@ export async function draftCheckInMessage(teacher: User, studentId: string, reci
     throw new AiFeatureError("not_found", "Student not found.");
   }
   const today = todayInZone(getSchool(teacher.schoolId).timezone);
-  const facts = checkInFacts(studentId, today);
+  const facts = checkInFacts(studentId, teacher.id, today);
 
   const result = await draftCheckIn({
     parentName: recipient.name.split(" ")[0],
@@ -400,7 +412,7 @@ export async function draftCheckInMessage(teacher: User, studentId: string, reci
 /**
  * A plain-language summary of a child for their parent or guardian, in the
  * family's language. It is built from what the family can already see on the
- * child's page: attendance, work due, approved feedback and study-partner use.
+ * child's page: the week's attendance, work due, approved feedback and study-partner use.
  */
 export async function summarizeChild(parent: User, studentId: string) {
   if (parent.role !== "parent") {
@@ -411,16 +423,22 @@ export async function summarizeChild(parent: User, studentId: string) {
   const today = todayInZone(getSchool(parent.schoolId).timezone);
   const toDo = detail.assignments.filter((assignment) => assignment.status === "assigned");
   const recent = detail.tutor.sessions.filter((session) => session.startedAt >= `${addDays(today, -7)}T00:00:00.000Z`);
+  // The summary is about the week, so the attendance it reports is the week's
+  // (today and the six days before), not the term's. The child's page shows the
+  // last 20 school days, which covers it.
+  const week = detail.attendance.recent.filter((record) => record.date >= addDays(today, -6));
+  const daysWith = (status: AttendanceStatus): number =>
+    week.filter((record) => record.status === status).length;
 
   const result = await draftChildSummary({
     childFirstName: detail.child.name.split(" ")[0],
     gradeLevel: detail.child.gradeLevel,
     locale: parent.locale,
     attendance: {
-      days: detail.attendance.summary.total,
-      absent: detail.attendance.summary.absent + detail.attendance.summary.excused,
-      late: detail.attendance.summary.late,
-      excused: detail.attendance.summary.excused,
+      days: week.length,
+      absent: daysWith("absent") + daysWith("excused"),
+      late: daysWith("late"),
+      excused: daysWith("excused"),
     },
     work: {
       missing: toDo

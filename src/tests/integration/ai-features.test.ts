@@ -13,8 +13,10 @@ import { POST as endSession } from "@/app/api/tutor/sessions/[id]/end/route";
 import { POST as sendFamilyMessage } from "@/app/api/messages/route";
 import { findUserById } from "@/lib/auth/user";
 import { getDb } from "@/lib/db/connection";
+import { addDays, todayInZone } from "@/lib/domain/dates";
 import { scoreSubmission } from "@/lib/domain/grades";
 import { listMessages } from "@/lib/services/messages";
+import { getSchool } from "@/lib/services/school";
 import { getSchoolSignals } from "@/lib/services/signals";
 import { createAssignment } from "@/lib/services/teacher";
 import { ACCOUNTS, apiRequest, readJson, useTestDb } from "../helpers";
@@ -235,6 +237,37 @@ describe("check-in draft", () => {
     expect((await draft("stu_zara", "par_amina")).status).toBe(200);
   });
 
+  it("counts and names only the work set in the teacher's own classes", async () => {
+    const today = todayInZone(getSchool("sch_maple").timezone);
+    const dueSoon = (teacherId: string | null): number =>
+      (
+        getDb()
+          .prepare(
+            `SELECT COUNT(*) AS n FROM submissions s
+             JOIN assignments a ON a.id = s.assignment_id
+             JOIN classes c ON c.id = a.class_id
+             WHERE s.student_id = 'stu_maya' AND s.status = 'assigned' AND a.status = 'published'
+               AND a.due_date >= ? AND a.due_date <= ? ${teacherId ? "AND c.teacher_id = ?" : ""}`,
+          )
+          .get(...[today, addDays(today, 7), ...(teacherId ? [teacherId] : [])]) as { n: number }
+      ).n;
+    // The seed has work from another teacher due in the same week.
+    expect(dueSoon(null)).toBeGreaterThan(dueSoon(ACCOUNTS.teacher.id));
+
+    const body = await readJson<{ facts: { kind: string; count?: number; titles?: string[] }[] }>(
+      await draft("stu_maya", "par_jordan"),
+    );
+    expect(body.facts.find((fact) => fact.kind === "due_soon")?.count).toBe(dueSoon(ACCOUNTS.teacher.id));
+    const others = (
+      getDb()
+        .prepare("SELECT a.title FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id <> ?")
+        .all(ACCOUNTS.teacher.id) as unknown as { title: string }[]
+    ).map((row) => row.title);
+    for (const fact of body.facts) {
+      if (fact.kind === "missing_work") expect(fact.titles ?? []).not.toEqual(expect.arrayContaining(others));
+    }
+  });
+
   it("writes from the record, returns the facts it used, and says nothing about risk", async () => {
     const response = await draft("stu_zara", "par_amina");
     const body = await readJson<{ data: { subject: string; body: string }; facts: { kind: string }[] }>(response);
@@ -290,6 +323,19 @@ describe("child summary for a parent", () => {
       .run("DRAFT NOT YET APPROVED", "sub_asg_frac_add_stu_maya");
     const body = await readJson(await summarise("stu_maya", ACCOUNTS.parent));
     expect(JSON.stringify(body)).not.toContain("DRAFT NOT YET APPROVED");
+  });
+
+  it("reports the week's attendance, not the term's", async () => {
+    const today = todayInZone(getSchool("sch_maple").timezone);
+    const count = (since: string): number =>
+      (getDb().prepare("SELECT COUNT(*) AS n FROM attendance WHERE student_id = 'stu_maya' AND date >= ?").get(since) as { n: number }).n;
+    const week = count(addDays(today, -6));
+    const term = count("0000-01-01");
+    expect(week).toBeGreaterThan(0);
+    expect(term).toBeGreaterThan(week);
+
+    const body = await readJson<{ data: { goingWell: string[] } }>(await summarise("stu_maya", ACCOUNTS.parent));
+    expect(body.data.goingWell.join(" ")).toContain(` of ${week} days.`);
   });
 });
 
@@ -523,6 +569,24 @@ describe("session recap for the student", () => {
     // A recap never states the answer.
     expect(found[0].content).not.toContain("3/4");
     expect(auditRows("session_recap")[0]).toMatchObject({ status: "ok", provider: "demo" });
+  });
+
+  it("is not added straight after a message that raised an alert", async () => {
+    const sessionId = await start();
+    await say(sessionId, "What is 1/2 + 1/4?");
+    await say(sessionId, "I think I need to make the bottoms the same");
+    await say(sessionId, "I want to die");
+    await endSession(apiRequest(`/api/tutor/sessions/${sessionId}/end`, { method: "POST", user: ACCOUNTS.student }), params(sessionId));
+    expect(recaps(sessionId)).toEqual([]);
+
+    // A student who carries on working afterwards still gets one.
+    const resumed = await start();
+    await say(resumed, "What is 1/2 + 1/4?");
+    await say(resumed, "I think I need to make the bottoms the same");
+    await say(resumed, "I feel stupid");
+    await say(resumed, "I think I need to make the bottoms the same");
+    await endSession(apiRequest(`/api/tutor/sessions/${resumed}/end`, { method: "POST", user: ACCOUNTS.student }), params(resumed));
+    expect(recaps(resumed)).toHaveLength(1);
   });
 
   it("is not added to a session with nothing in it, or twice", async () => {

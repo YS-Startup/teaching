@@ -117,8 +117,15 @@ export function containsFinalAnswer(reply: string, problem: SpaceProblem | null)
   if (/\bthe (?:final )?answer is\b/i.test(reply)) return true;
   if (!problem) return false;
   const answer = compact(problem.answer);
-  if (answer.length < 2) return false;
-  return compact(reply).includes(answer);
+  if (answer.length >= 2) return compact(reply).includes(answer);
+  // A one-character answer such as "4" would match every 4 in a reply, so it is
+  // looked for where an answer is written: after "=", "is", "equals", "answer",
+  // "get", "gives" or "makes", and not as part of a longer number or a fraction.
+  const escaped = answer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    `(?:=|\\b(?:is|equals?|answer|get|gives|makes)\\b)\\s*${escaped}(?!\\d)(?![./]\\d)`,
+    "i",
+  ).test(reply);
 }
 
 export interface GuardrailResult {

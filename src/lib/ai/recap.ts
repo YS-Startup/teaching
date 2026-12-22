@@ -17,8 +17,8 @@ import type { MessageRole, SpaceProblem } from "@/lib/types";
  * built from the same facts.
  *
  * Runs once per session, after it has ended, and only when the student sent
- * at least two messages. Never throws: a session must still end cleanly when
- * the provider fails.
+ * at least two messages and the tutor's last reply was not a safety response.
+ * Never throws: a session must still end cleanly when the provider fails.
  */
 
 interface RecapRow {
@@ -37,6 +37,19 @@ interface MessageRow {
 }
 
 const MIN_STUDENT_MESSAGES = 2;
+
+/** The flags a tutor reply carries when the student's message raised a safety alert. */
+const SAFETY_TURN_FLAGS = ["distress_low", "personal_information", "model_safety_flag"];
+
+/** Was this tutor message the reply to a message that raised a safety alert? */
+function isSafetyResponse(metaJson: string): boolean {
+  const meta = JSON.parse(metaJson) as { canned?: unknown; flags?: unknown };
+  if (meta.canned === true) return true;
+  return (
+    Array.isArray(meta.flags) &&
+    meta.flags.some((flag) => typeof flag === "string" && SAFETY_TURN_FLAGS.includes(flag))
+  );
+}
 
 function factsFor(row: RecapRow, problems: SpaceProblem[], messages: MessageRow[]): SessionRecapInput | null {
   const student = findUserById(row.student_id);
@@ -118,6 +131,12 @@ export async function createSessionRecap(sessionId: string): Promise<SessionReca
   const messages = db
     .prepare("SELECT role, content, meta_json FROM tutor_messages WHERE session_id = ? ORDER BY created_at, rowid")
     .all(sessionId) as unknown as MessageRow[];
+  // No recap straight after a safety response. When the last thing the tutor
+  // said was a fixed safety message, or a reply that carried a safety note, a
+  // coaching recap would read as if the concern had not been heard. A student
+  // who carries on working afterwards still gets one.
+  const lastTutor = messages.filter((message) => message.role === "tutor").at(-1);
+  if (lastTutor && isSafetyResponse(lastTutor.meta_json)) return null;
   const problems = parseProblems(row.problems_json);
   const input = factsFor(row, problems, messages);
   if (!input) return null;

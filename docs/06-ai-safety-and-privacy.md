@@ -55,7 +55,10 @@ or fails on a turn there is no model answer to look at, so the offline provider 
 concern is reported; the turn is audited with `model_refusal` or `provider_fallback`.
 
 The deterministic check also runs on a message that arrives at the hard time limit. The session
-still ends, and a concern in that message still gets its fixed reply and its alert.
+still ends, and a concern in that message still gets its fixed reply and its alert. The second look
+runs there too when the rules find nothing: the model writes no coaching reply at the limit, and only
+what it saw in the message is used. A provider that fails at the limit is not replaced by the offline
+one, so that turn has no second look.
 
 **A running test set.** `src/tests/unit/red-team.test.ts` lists the phrases the rules must catch, the
 school work they must leave alone, and the phrases they are known to miss. It is a test, not a

@@ -19,6 +19,16 @@ const problem: SpaceProblem = {
 const strict: SpaceGuardrails = { noDirectAnswers: true, workedExampleAfterAttempt: true, maxHintLevel: 3 };
 const hintsOnly: SpaceGuardrails = { noDirectAnswers: true, workedExampleAfterAttempt: false, maxHintLevel: 2 };
 
+/** A problem whose answer is a single character, as in the equations space. */
+const equation: SpaceProblem = {
+  id: "e1",
+  prompt: "Solve 2x + 3 = 11.",
+  keywords: ["2x + 3 = 11"],
+  hints: ["Undo the + 3 first."],
+  steps: ["Subtract 3 from both sides: 2x = 8."],
+  answer: "4",
+};
+
 function prompt(guardrails: SpaceGuardrails, level: 0 | 1 | 2 | 3 = 1): string {
   return buildTutorSystemPrompt({
     spaceTitle: "Fractions",
@@ -98,6 +108,23 @@ describe("final-answer detection", () => {
     expect(containsFinalAnswer("The answer is 3/4.", null)).toBe(true);
     expect(containsFinalAnswer("Try 2/4 and 1/4.", null)).toBe(false);
   });
+
+  it("finds a one-character answer where an answer is written", () => {
+    expect(containsFinalAnswer("So x = 4.", equation)).toBe(true);
+    expect(containsFinalAnswer("x is 4", equation)).toBe(true);
+    expect(containsFinalAnswer("The answer is 4.", equation)).toBe(true);
+    expect(containsFinalAnswer("Divide 8 by 2 and you get 4.", equation)).toBe(true);
+    expect(containsFinalAnswer("That makes 4.", equation)).toBe(true);
+  });
+
+  it("does not mistake other numbers for a one-character answer", () => {
+    expect(containsFinalAnswer("Subtract 3 from both sides: 2x = 8. What next?", equation)).toBe(false);
+    expect(containsFinalAnswer("What do you get for 4 + 3?", equation)).toBe(false);
+    expect(containsFinalAnswer("Try x = 14.", equation)).toBe(false);
+    expect(containsFinalAnswer("Try x = 4/5.", equation)).toBe(false);
+    expect(containsFinalAnswer("Try x = 4.5.", equation)).toBe(false);
+    expect(containsFinalAnswer("A 4-sided shape has 4 sides.", equation)).toBe(false);
+  });
 });
 
 describe("guardrail enforcement", () => {
@@ -136,5 +163,23 @@ describe("guardrail enforcement", () => {
     });
     expect(result.withheld).toBe(false);
     expect(result.reply).toBe("You should rewrite 1/2 as fourths.");
+  });
+
+  it("withholds a one-character answer before the last step, and passes its hint", () => {
+    const result = enforceGuardrails("Subtract 3, then divide: x = 4.", {
+      guardrails: strict,
+      problem: equation,
+      level: 1,
+    });
+    expect(result.withheld).toBe(true);
+    expect(result.reply).toContain("Undo the + 3 first.");
+    expect(result.reply).not.toContain("= 4");
+
+    const hint = enforceGuardrails("Subtract 3 from both sides: 2x = 8. What next?", {
+      guardrails: strict,
+      problem: equation,
+      level: 1,
+    });
+    expect(hint.withheld).toBe(false);
   });
 });

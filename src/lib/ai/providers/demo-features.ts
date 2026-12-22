@@ -430,11 +430,20 @@ const PLAIN_WORDS: [RegExp, string, string][] = [
   [/\ba large number of\b/gi, "many", "many"],
 ];
 
+/**
+ * A full stop that ends an abbreviation rather than a sentence. Without this,
+ * "The U.S. government" is read as two sentences and becomes "The U.S.
+ * Government".
+ */
+const ABBREVIATION = String.raw`(?<!\bU\.S)(?<!\bU\.K)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bDr)(?<!\bSt)(?<!\bJr)(?<!\bSr)(?<!\be\.g)(?<!\bi\.e)`;
+
 function splitLongSentence(sentence: string): string {
   const words = sentence.trim().split(/\s+/);
   if (words.length <= 14) return sentence.trim();
   // Break at the first joining word near the middle, so each part stays a sentence.
-  const joiners = /^(and|but|so|because|which|while|although|however|that)$/i;
+  // "that" is not a joiner: "wrote that all people are equal" would become
+  // "wrote. That all people are equal", which says something else.
+  const joiners = /^(and|but|so|because|which|while|although|however)$/i;
   for (let offset = 0; offset < words.length; offset += 1) {
     for (const index of [Math.floor(words.length / 2) + offset, Math.floor(words.length / 2) - offset]) {
       if (index <= 2 || index >= words.length - 2) continue;
@@ -452,7 +461,7 @@ function splitLongSentence(sentence: string): string {
 
 function differentiate(p: DifferentiateInput): DifferentiatedText {
   const original = asString(p.text).trim();
-  const sentences = original.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const sentences = original.split(new RegExp(String.raw`(?<=[.!?])${ABBREVIATION}\s+`)).filter(Boolean);
 
   let support = sentences.map(splitLongSentence).join(" ");
   const glossary: { term: string; meaning: string; position: number }[] = [];
@@ -468,7 +477,10 @@ function differentiate(p: DifferentiateInput): DifferentiatedText {
   // In the order the words appear in the passage, which is how a reader meets them.
   glossary.sort((a, b) => a.position - b.position);
   // A swapped word can start a sentence ("Consequently" became "so"): capitalise again.
-  support = support.replace(/(^|[.!?]\s+)([a-z])/g, (_match, before: string, letter: string) => before + letter.toUpperCase());
+  support = support.replace(
+    new RegExp(String.raw`(^|${ABBREVIATION}[.!?]\s+)([a-z])`, "g"),
+    (_match, before: string, letter: string) => before + letter.toUpperCase(),
+  );
 
   return {
     support: { text: support, glossary },

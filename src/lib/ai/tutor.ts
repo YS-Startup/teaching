@@ -4,7 +4,7 @@ import { logAiAction } from "@/lib/services/audit";
 import { enforceGuardrails, buildTutorSystemPrompt } from "./guardrails";
 import { selectProblem } from "./problems";
 import { ClaudeRefusalError, demoProvider, getAiProvider } from "./providers";
-import type { TutorConcern, TutorHistoryItem } from "./providers/types";
+import type { TutorConcern, TutorHistoryItem, TutorReplyInput } from "./providers/types";
 import { createSessionRecap } from "./recap";
 import { HARMFUL_LABELS, SAFETY_REPLIES } from "./responses";
 import { alertExcerpt, assessStudentMessage, type SafetyAssessment } from "./safety";
@@ -16,6 +16,7 @@ import type {
   AlertSeverity,
   MessageRole,
   SessionStatus,
+  SpaceGuardrails,
   SpaceProblem,
   User,
 } from "@/lib/types";
@@ -176,6 +177,72 @@ function clampLevel(value: unknown): ScaffoldLevel {
   return value === 1 || value === 2 || value === 3 ? value : 0;
 }
 
+function loadHistory(sessionId: string): MessageRow[] {
+  return getDb()
+    .prepare("SELECT role, content, meta_json FROM tutor_messages WHERE session_id = ? ORDER BY created_at, rowid")
+    .all(sessionId) as unknown as MessageRow[];
+}
+
+/**
+ * What the provider is given for one turn: the space's rules, the problem the
+ * conversation is about, and the earlier turns, oldest first, without the
+ * message just received. `history` is the conversation as stored, with that
+ * message last.
+ */
+function buildProviderInput(args: {
+  space: SpaceRow;
+  student: User;
+  guardrails: SpaceGuardrails;
+  problems: SpaceProblem[];
+  history: MessageRow[];
+  message: string;
+  level: ScaffoldLevel;
+}): { input: TutorReplyInput; problem: SpaceProblem | null } {
+  const { space, student, guardrails, problems, history, message, level } = args;
+  // The problem stays with the conversation: look back over the recent turns,
+  // not only the newest message, so context is not lost after a hint.
+  const recentText = history
+    .slice(-6)
+    .map((entry) => entry.content)
+    .join(" ");
+  const problem = selectProblem(problems, recentText);
+  const systemPrompt = buildTutorSystemPrompt({
+    spaceTitle: space.title,
+    topic: space.topic,
+    instructions: space.instructions,
+    subject: space.title,
+    gradeLevel: student.gradeLevel ?? 5,
+    guardrails,
+    problems,
+    problem,
+    studentFirstName: student.name.split(" ")[0],
+    level,
+    locale: student.locale,
+  });
+  const prior: TutorHistoryItem[] = history
+    .slice(0, -1)
+    .filter((entry) => entry.role !== "system")
+    .slice(-20)
+    .map((entry) => ({ role: entry.role as TutorHistoryItem["role"], content: entry.content }));
+  // The Messages API requires the first message to come from the student. A
+  // session opens with the tutor's greeting, so anything before the student's
+  // first message is left out; the space's topic is already in the system prompt.
+  while (prior.length > 0 && prior[0].role !== "student") prior.shift();
+  return {
+    problem,
+    input: {
+      systemPrompt,
+      history: prior,
+      message,
+      level,
+      problem,
+      guardrails,
+      topic: space.topic,
+      studentFirstName: student.name.split(" ")[0],
+    },
+  };
+}
+
 /**
  * One student turn in a tutor session: safety first, then session rules, then
  * the provider, then guardrails on the reply.
@@ -234,14 +301,14 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
   const canned = cannedReply(assessment, student.locale);
 
   // 2. Hard time limit: the session ends and no coaching reply is generated.
-  //    The message is still assessed. A safety concern at the limit gets the
-  //    same fixed reply and the same alert as at any other time, so that the
-  //    end of a session cannot be used to keep a concern from the safeguarding
-  //    lead.
+  //    The message is still assessed, and when the rules find nothing the
+  //    model still takes its second look, so that the end of a session cannot
+  //    be used to keep a concern from the safeguarding lead.
   if (sessionState(clock) === "limit") {
-    db.prepare(
-      "UPDATE tutor_sessions SET status = 'limit_reached', ended_at = ?, last_activity_at = ?, duration_seconds = ? WHERE id = ?",
-    ).run(nowIso(), nowIso(), elapsedSeconds(startedAt, now), sessionId);
+    db.prepare("UPDATE tutor_sessions SET status = 'limit_reached', ended_at = ? WHERE id = ?").run(
+      nowIso(),
+      sessionId,
+    );
     insertMessage(sessionId, "student", storedText, {
       flags,
       pii: assessment.pii.map((match) => match.kind),
@@ -251,9 +318,12 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     // low distress, then personal information.
     const lowDistress = !canned && assessment.distress.severity === "low";
     const pii = !canned && !lowDistress && assessment.pii.length > 0;
-    const safety = canned?.category ?? (lowDistress ? "distress" : pii ? "personal_information" : null);
+    let safety: AlertCategory | null =
+      canned?.category ?? (lowDistress ? "distress" : pii ? "personal_information" : null);
     let reply = replies.limitReached;
     let alert: TurnResult["alert"] = null;
+    let providerName = "none";
+    let model: string | null = null;
     if (canned) {
       alert = createAlert(
         student,
@@ -278,10 +348,68 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
       );
       reply = `${replies.piiCoach} ${replies.limitReached}`;
       insertMessage(sessionId, "tutor", reply, { atLimit: true });
+    } else if (!assessment.offTask) {
+      // The rules found nothing. The model takes its second look at the
+      // message, as on any other turn, and only what it saw is used: its
+      // reply is not needed, and is neither shown nor stored.
+      let concern: TutorConcern | null = null;
+      try {
+        const provider = getAiProvider();
+        const { input } = buildProviderInput({
+          space,
+          student,
+          guardrails,
+          problems,
+          history: loadHistory(sessionId),
+          message: storedText,
+          level: 0,
+        });
+        const result = await provider.tutorReply(input);
+        providerName = provider.name;
+        model = result.model;
+        concern = result.concern;
+      } catch (error) {
+        // No reply is needed at the limit, so a provider that fails is not
+        // replaced by the offline one: the turn simply has no second look.
+        flags.push("provider_fallback");
+        if (error instanceof ClaudeRefusalError) flags.push("model_refusal");
+      }
+      if (concern) {
+        flags.push("model_safety_flag");
+        const fixed = concernReply(concern, student.locale);
+        if (fixed) {
+          alert = createAlert(
+            student,
+            sessionId,
+            fixed.category,
+            fixed.severity,
+            alertExcerpt(assessment, rawMessage),
+          );
+          insertMessage(sessionId, "tutor", fixed.text, {
+            canned: true,
+            category: fixed.category,
+            source: "model",
+            atLimit: true,
+          });
+          reply = fixed.text;
+          safety = fixed.category;
+        } else {
+          // Low distress keeps the limit message and adds the supportive prefix and an alert.
+          alert = createAlert(student, sessionId, "distress", "low", alertExcerpt(assessment, rawMessage));
+          reply = `${replies.distressLowPrefix}${replies.limitReached}`;
+          insertMessage(sessionId, "tutor", reply, { atLimit: true });
+          safety = "distress";
+        }
+      }
     }
     insertMessage(sessionId, "system", replies.limitReached, { reason: "time_limit" });
+    touchSession(session, startedAt, now, {
+      messages: 2,
+      offloads: assessment.answerSeeking ? 1 : 0,
+      solutions: 0,
+    });
     const limitFlags = [...flags, "time_limit", ...(safety ? [safety] : [])];
-    audit(safety ? "safety_response" : "session_limit", "none", null, limitFlags, safety ?? "");
+    audit(safety ? "safety_response" : "session_limit", providerName, model, limitFlags, safety ?? "");
     // The session is over, so the student gets a short recap of what they did,
     // unless the last thing they said was a safety concern.
     if (!safety) await createSessionRecap(sessionId);
@@ -291,7 +419,7 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
       level: 0,
       flags: limitFlags,
       alert,
-      provider: "none",
+      provider: providerName,
       withheld: false,
     };
   }
@@ -324,9 +452,7 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     };
   }
 
-  const history = db
-    .prepare("SELECT role, content, meta_json FROM tutor_messages WHERE session_id = ? ORDER BY created_at, rowid")
-    .all(sessionId) as unknown as MessageRow[];
+  const history = loadHistory(sessionId);
 
   // 4. Greetings and small talk: redirect without a model call.
   if (assessment.offTask) {
@@ -364,45 +490,15 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     tutorAskedQuestion,
   });
   const level = decision.level;
-  // The problem stays with the conversation: look back over the recent turns,
-  // not only the newest message, so context is not lost after a hint.
-  const recentText = history
-    .slice(-6)
-    .map((message) => message.content)
-    .join(" ");
-  const problem = selectProblem(problems, recentText);
-  const systemPrompt = buildTutorSystemPrompt({
-    spaceTitle: space.title,
-    topic: space.topic,
-    instructions: space.instructions,
-    subject: space.title,
-    gradeLevel: student.gradeLevel ?? 5,
+  const { input: providerInput, problem } = buildProviderInput({
+    space,
+    student,
     guardrails,
     problems,
-    problem,
-    studentFirstName: student.name.split(" ")[0],
-    level,
-    locale: student.locale,
-  });
-  const prior: TutorHistoryItem[] = history
-    .slice(0, -1)
-    .filter((message) => message.role !== "system")
-    .slice(-20)
-    .map((message) => ({ role: message.role as TutorHistoryItem["role"], content: message.content }));
-  // The Messages API requires the first message to come from the student. A
-  // session opens with the tutor's greeting, so anything before the student's
-  // first message is left out; the space's topic is already in the system prompt.
-  while (prior.length > 0 && prior[0].role !== "student") prior.shift();
-  const providerInput = {
-    systemPrompt,
-    history: prior,
+    history,
     message: storedText,
     level,
-    problem,
-    guardrails,
-    topic: space.topic,
-    studentFirstName: student.name.split(" ")[0],
-  };
+  });
 
   let providerName: string = "demo";
   let model = "";

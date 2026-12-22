@@ -219,6 +219,12 @@ describe("offline feedback check", () => {
     expect(reviseFeedback("She failed to factorise the numerator.")).toBe("She did not yet factorise the numerator.");
     expect(reviseFeedback("She showed each step.")).toBe("She showed each step.");
   });
+
+  it("marks nothing twice when a revision is revised again", () => {
+    const once = reviseFeedback("Maya is careless and always rushes. She failed to show her working.");
+    expect(once).toBe("Maya is [careless] and often rushes. She has not yet shown her working.");
+    expect(reviseFeedback(once)).toBe(once);
+  });
 });
 
 describe("offline check-in draft", () => {
@@ -365,6 +371,20 @@ describe("offline differentiate", () => {
     });
     expect(result.support.text).toBe(text);
     expect(result.support.glossary).toEqual([]);
+  });
+
+  it("does not break a sentence at a word that would change its meaning, or at an abbreviation", async () => {
+    const text =
+      "The founders of the country wrote that all people are equal in the eyes of the law. The U.S. government signed the paper. Dr. King spoke about it.";
+    const result = await run<DifferentiatedText>("differentiate", {
+      title: "A founding document",
+      text,
+      subject: "Social studies",
+      gradeLevel: 5,
+    });
+    // "wrote that all people are equal" must not become "wrote. That all people are equal",
+    // and "The U.S. government" must not become "The U.S. Government".
+    expect(result.support.text).toBe(text);
   });
 });
 

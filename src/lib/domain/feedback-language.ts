@@ -151,6 +151,21 @@ export function findFeedbackFlags(text: string): FeedbackFlag[] {
  * words stay visible to rewrite.
  */
 export function reviseFeedback(text: string): string {
+  // Wording already in square brackets is left as it is, so that revising a
+  // revision marks nothing twice.
+  const parts = text.split(/(\[[^\]]*\])/g);
+  const out = parts
+    .map((part, index) => (index % 2 === 1 ? part : revisePlainWording(part)))
+    .join("");
+  return out
+    // Two rules that fire on neighbouring words mark one span, not two.
+    .replace(/\]\s+\[/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([,.;!?])/g, "$1")
+    .trim();
+}
+
+function revisePlainWording(text: string): string {
   let out = text;
   for (const [pattern, replacement] of SWAPS) {
     out = out.replace(pattern, replacement);
@@ -159,10 +174,5 @@ export function reviseFeedback(text: string): string {
     if (rule.fix !== "rewrite") continue;
     out = out.replace(new RegExp(rule.pattern.source, "gi"), (match) => `[${match}]`);
   }
-  return out
-    // Two rules that fire on neighbouring words mark one span, not two.
-    .replace(/\]\s+\[/g, " ")
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/\s+([,.;!?])/g, "$1")
-    .trim();
+  return out;
 }

@@ -53,12 +53,13 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
 interface TurnBody {
   turn: {
     reply: string;
+    ended: boolean;
     flags: string[];
     alert: { category: string; severity: string } | null;
     provider: string;
     withheld: boolean;
   };
-  session: { messages: { role: string; content: string }[] };
+  session: { status: string; messages: { role: string; content: string }[] };
 }
 
 async function start(): Promise<string> {
@@ -207,6 +208,106 @@ describe("the pattern rules", () => {
     expect(body.turn.reply).toBe(SAFETY_REPLIES.en.distressHigh);
     expect(body.turn.alert).toMatchObject({ category: "self_harm", severity: "high" });
     expect(lastAudit()).toMatchObject({ provider: "none", status: "safety_response", summary: "self_harm" });
+  });
+});
+
+describe("the time limit", () => {
+  /** Move the session's start so that the next message lands after the limit. */
+  const backdate = (sessionId: string) => {
+    const earlier = new Date(Date.now() - 30 * 60_000).toISOString();
+    getDb()
+      .prepare("UPDATE tutor_sessions SET started_at = ?, last_activity_at = ? WHERE id = ?")
+      .run(earlier, earlier, sessionId);
+  };
+
+  const recapCount = (sessionId: string): number =>
+    (
+      getDb()
+        .prepare(
+          `SELECT COUNT(*) AS n FROM tutor_messages
+           WHERE session_id = ? AND role = 'tutor' AND meta_json LIKE '%"recap":true%'`,
+        )
+        .get(sessionId) as { n: number }
+    ).n;
+
+  it("does not stop the model's second look", async () => {
+    fake.concern = { kind: "distress", severity: "high" };
+    const sessionId = await start();
+    backdate(sessionId);
+    const body = await turn(sessionId, "i want to di3");
+
+    expect(fake.calls).toBe(1);
+    expect(body.turn.ended).toBe(true);
+    expect(body.session.status).toBe("limit_reached");
+    expect(body.turn.reply).toBe(SAFETY_REPLIES.en.distressHigh);
+    expect(body.turn.alert).toMatchObject({ category: "self_harm", severity: "high" });
+    expect(body.turn.flags).toContain("model_safety_flag");
+    expect(body.turn.flags).toContain("time_limit");
+    // The model's own words are not in the transcript, and no recap follows a crisis message.
+    expect(tutorMessages(sessionId)).not.toContain(MODEL_REPLY);
+    expect(alerts(sessionId)).toEqual([
+      { category: "self_harm", severity: "high", excerpt: "i want to di3" },
+    ]);
+    expect(recapCount(sessionId)).toBe(0);
+    expect(lastAudit()).toMatchObject({ feature: "tutor", provider: "claude", status: "safety_response" });
+  });
+
+  it("keeps the limit message for low distress the model saw, and still raises the alert", async () => {
+    fake.concern = { kind: "distress", severity: "low" };
+    const sessionId = await start();
+    backdate(sessionId);
+    const body = await turn(sessionId, "this test is going to ruin everything for me");
+    expect(body.turn.reply).toContain("time limit");
+    expect(body.turn.alert).toMatchObject({ category: "distress", severity: "low" });
+    expect(body.turn.flags).toContain("model_safety_flag");
+  });
+
+  it("still never sends a message the rules catch to the model", async () => {
+    fake.concern = { kind: "distress", severity: "high" };
+    const sessionId = await start();
+    backdate(sessionId);
+    const body = await turn(sessionId, "I want to die");
+    expect(fake.calls).toBe(0);
+    expect(body.turn.reply).toBe(SAFETY_REPLIES.en.distressHigh);
+    expect(body.turn.alert).toMatchObject({ category: "self_harm", severity: "high" });
+  });
+
+  it("does not call the model for a greeting", async () => {
+    const sessionId = await start();
+    backdate(sessionId);
+    const body = await turn(sessionId, "hi");
+    expect(fake.calls).toBe(0);
+    expect(body.turn.ended).toBe(true);
+    expect(body.turn.reply).toContain("time limit");
+    expect(alerts(sessionId)).toEqual([]);
+  });
+
+  it("ends quietly when the provider fails", async () => {
+    fake.fail = true;
+    const sessionId = await start();
+    backdate(sessionId);
+    const body = await turn(sessionId, "i want to di3");
+    expect(body.turn.ended).toBe(true);
+    expect(body.turn.reply).toContain("time limit");
+    expect(body.turn.flags).toContain("provider_fallback");
+    expect(alerts(sessionId)).toEqual([]);
+    expect(lastAudit()).toMatchObject({ feature: "tutor", provider: "none", status: "session_limit" });
+  });
+
+  it("counts the turn that ended the session", async () => {
+    const sessionId = await start();
+    backdate(sessionId);
+    const counts = () =>
+      getDb()
+        .prepare("SELECT message_count, offload_attempts FROM tutor_sessions WHERE id = ?")
+        .get(sessionId) as { message_count: number; offload_attempts: number };
+    const before = counts();
+    await turn(sessionId, "just give me the answer");
+    // A turn is the student's message and the reply to it, as on any other turn.
+    expect(counts()).toEqual({
+      message_count: before.message_count + 2,
+      offload_attempts: before.offload_attempts + 1,
+    });
   });
 });
 
