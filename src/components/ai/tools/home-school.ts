@@ -1,0 +1,176 @@
+import type { StudioTool } from "./types";
+
+const topic = { name: "topic", labelKey: "tools.input.topic", kind: "text", required: true, maxLength: 200 } as const;
+const purpose = { name: "topic", labelKey: "tools.input.purpose", kind: "text", required: true, maxLength: 200 } as const;
+const notes = { name: "notes", labelKey: "tools.input.notes", kind: "textarea", maxLength: 2000, rows: 4, hintKey: "tools.studio.notesHint" } as const;
+const matter = { name: "notes", labelKey: "ai.group_notice.input.notes", kind: "textarea", required: true, maxLength: 2000, rows: 4 } as const;
+const situation = { name: "notes", labelKey: "ai.parent_talk.input.notes", kind: "textarea", maxLength: 2000, rows: 4 } as const;
+const shortNotes = { name: "notes", labelKey: "tools.input.notes", kind: "textarea", maxLength: 1000, rows: 2, hintKey: "tools.studio.notesHint" } as const;
+
+/** The tools of this area. */
+export const HOME_SCHOOL_TOOLS: StudioTool[] = [
+  {
+    id: "parent-meeting",
+    feature: "parent_meeting",
+    titleKey: "ai.parent_meeting.title",
+    introKey: "ai.parent_meeting.intro",
+    buttonKey: "ai.parent_meeting.button",
+    noteKey: "ai.parent_meeting.note",
+    endpoint: "/api/teacher/ai/parent-meeting",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      {
+        key: "agenda",
+        labelKey: "ai.parent_meeting.agenda",
+        kind: "records",
+        fields: [
+          { key: "item", labelKey: "ai.parent_meeting.agenda" },
+          { key: "minutes", labelKey: "ai.parent_meeting.minutes" },
+          { key: "content", labelKey: "ai.parent_meeting.content" },
+        ],
+      },
+      { key: "talkingPoints", labelKey: "ai.parent_meeting.talkingPoints", kind: "list" },
+      { key: "interaction", labelKey: "ai.parent_meeting.interaction", kind: "list" },
+      { key: "followUp", labelKey: "ai.parent_meeting.followUp", kind: "list" },
+      { key: "checkNote", labelKey: "ai.parent_meeting.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "group-notice",
+    feature: "group_notice",
+    titleKey: "ai.group_notice.title",
+    introKey: "ai.group_notice.intro",
+    buttonKey: "ai.group_notice.button",
+    noteKey: "ai.group_notice.note",
+    endpoint: "/api/teacher/ai/group-notice",
+    inputs: [topic, matter],
+    sections: [
+      { key: "notice", labelKey: "ai.group_notice.notice", kind: "text" },
+      { key: "shortVersion", labelKey: "ai.group_notice.shortVersion", kind: "text" },
+      { key: "reminders", labelKey: "ai.group_notice.reminders", kind: "list" },
+      { key: "etiquette", labelKey: "ai.group_notice.etiquette", kind: "list" },
+      { key: "checkNote", labelKey: "ai.group_notice.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "parent-talk",
+    feature: "parent_talk",
+    titleKey: "ai.parent_talk.title",
+    introKey: "ai.parent_talk.intro",
+    buttonKey: "ai.parent_talk.button",
+    noteKey: "ai.parent_talk.note",
+    endpoint: "/api/teacher/ai/parent-talk",
+    inputs: [purpose, situation],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      { key: "goal", labelKey: "ai.parent_talk.goal", kind: "text" },
+      { key: "opening", labelKey: "ai.parent_talk.opening", kind: "text" },
+      { key: "facts", labelKey: "ai.parent_talk.facts", kind: "list" },
+      { key: "empathy", labelKey: "ai.parent_talk.empathy", kind: "list" },
+      { key: "suggestions", labelKey: "ai.parent_talk.suggestions", kind: "list" },
+      { key: "closing", labelKey: "ai.parent_talk.closing", kind: "text" },
+      { key: "avoid", labelKey: "ai.parent_talk.avoid", kind: "list" },
+      { key: "checkNote", labelKey: "ai.parent_talk.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "family-edu-advice",
+    feature: "family_edu_advice",
+    titleKey: "ai.family_edu_advice.title",
+    introKey: "ai.family_edu_advice.intro",
+    buttonKey: "ai.family_edu_advice.button",
+    noteKey: "ai.family_edu_advice.note",
+    endpoint: "/api/teacher/ai/family-edu-advice",
+    scope: "student",
+    inputs: [shortNotes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      {
+        key: "advice",
+        labelKey: "ai.family_edu_advice.advice",
+        kind: "records",
+        fields: [
+          { key: "aspect", labelKey: "ai.family_edu_advice.advice" },
+          { key: "practice", labelKey: "ai.family_edu_advice.practice" },
+          { key: "basis", labelKey: "ai.family_edu_advice.basis" },
+        ],
+      },
+      { key: "misconceptions", labelKey: "ai.family_edu_advice.misconceptions", kind: "list" },
+      { key: "activities", labelKey: "ai.family_edu_advice.activities", kind: "list" },
+      { key: "checkNote", labelKey: "ai.family_edu_advice.checkNote", kind: "text" },
+    ],
+    facts: [
+      { key: "turnedIn", labelKey: "ai.family_edu_advice.fact.turnedIn" },
+      { key: "missing", labelKey: "ai.family_edu_advice.fact.missing" },
+      { key: "dueSoon", labelKey: "ai.family_edu_advice.fact.dueSoon" },
+    ],
+  },
+  {
+    id: "care-plan",
+    feature: "care_plan",
+    titleKey: "ai.care_plan.title",
+    introKey: "ai.care_plan.intro",
+    buttonKey: "ai.care_plan.button",
+    noteKey: "ai.care_plan.note",
+    endpoint: "/api/teacher/ai/care-plan",
+    scope: "student",
+    inputs: [shortNotes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      {
+        key: "measures",
+        labelKey: "ai.care_plan.measures",
+        kind: "records",
+        fields: [
+          { key: "measure", labelKey: "ai.care_plan.measures" },
+          { key: "frequency", labelKey: "ai.care_plan.frequency" },
+          { key: "owner", labelKey: "ai.care_plan.owner" },
+        ],
+      },
+      { key: "support", labelKey: "ai.care_plan.support", kind: "list" },
+      { key: "resources", labelKey: "ai.care_plan.resources", kind: "list" },
+      { key: "cautions", labelKey: "ai.care_plan.cautions", kind: "list" },
+      { key: "checkNote", labelKey: "ai.care_plan.checkNote", kind: "text" },
+    ],
+    facts: [
+      { key: "days", labelKey: "ai.care_plan.fact.days" },
+      { key: "present", labelKey: "ai.care_plan.fact.present" },
+      { key: "absent", labelKey: "ai.care_plan.fact.absent" },
+      { key: "late", labelKey: "ai.care_plan.fact.late" },
+      { key: "excused", labelKey: "ai.care_plan.fact.excused" },
+      { key: "turnedIn", labelKey: "ai.care_plan.fact.turnedIn" },
+      { key: "missing", labelKey: "ai.care_plan.fact.missing" },
+      { key: "dueSoon", labelKey: "ai.care_plan.fact.dueSoon" },
+    ],
+  },
+  {
+    id: "after-school-service",
+    feature: "after_school_service",
+    titleKey: "ai.after_school_service.title",
+    introKey: "ai.after_school_service.intro",
+    buttonKey: "ai.after_school_service.button",
+    noteKey: "ai.after_school_service.note",
+    endpoint: "/api/teacher/ai/after-school-service",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      { key: "goals", labelKey: "ai.after_school_service.goals", kind: "list" },
+      {
+        key: "schedule",
+        labelKey: "ai.after_school_service.schedule",
+        kind: "records",
+        fields: [
+          { key: "slot", labelKey: "ai.after_school_service.schedule" },
+          { key: "course", labelKey: "ai.after_school_service.course" },
+          { key: "content", labelKey: "ai.after_school_service.content" },
+          { key: "staff", labelKey: "ai.after_school_service.staff" },
+        ],
+      },
+      { key: "safety", labelKey: "ai.after_school_service.safety", kind: "list" },
+      { key: "fees", labelKey: "ai.after_school_service.fees", kind: "text" },
+      { key: "assessment", labelKey: "ai.after_school_service.assessment", kind: "text" },
+      { key: "checkNote", labelKey: "ai.after_school_service.checkNote", kind: "text" },
+    ],
+  },
+];

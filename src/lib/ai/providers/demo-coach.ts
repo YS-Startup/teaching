@@ -6,7 +6,7 @@ import type { TutorReplyInput, TutorReplyOutput } from "./types";
  * The offline provider's answers to the coaching turns: explain your
  * thinking, say it another way, word help, the end-of-session reflection and
  * the stuck starter, in English, as the rest of the offline study partner is;
- * and the six China turns, in Simplified Chinese (the speaking turn in
+ * and the six subject turns, in Simplified Chinese (the speaking turn in
  * English). Deterministic, with no network.
  */
 
@@ -148,10 +148,10 @@ function starter(text: string, hint: string | null | undefined): string {
   return `${lead}What does the question ask you to find? Write down what you know before you try.${hint ? ` Hint: ${hint}` : ""}`;
 }
 
-/* ------------------------------------------------- the six China turns */
+/* ------------------------------------------------- the six subject turns */
 
 /**
- * The offline replies to the six China coaching turns. They ask about what
+ * The offline replies to the six subject coaching turns. They ask about what
  * the student brought and never supply a reading, a rewrite, a right answer
  * or a plan. The student's first name is never used, and no reply throws,
  * whatever the text.
@@ -426,22 +426,22 @@ export function demoCoachReply(input: TutorReplyInput): TutorReplyOutput {
     case "stuck_starter":
       reply = starter(text, input.hint);
       break;
-    case "cn_coach_poetry":
+    case "coach_poetry":
       reply = poetry(text);
       break;
-    case "cn_coach_essay":
+    case "coach_essay":
       reply = essay(text);
       break;
-    case "cn_coach_wrong_answer":
+    case "coach_wrong_answer":
       reply = wrongAnswer();
       break;
-    case "cn_coach_speaking":
+    case "coach_speaking":
       reply = speaking(text);
       break;
-    case "cn_coach_hanzi":
+    case "coach_hanzi":
       reply = hanzi(text);
       break;
-    case "cn_coach_review_plan":
+    case "coach_review_plan":
       reply = reviewPlan();
       break;
     default:

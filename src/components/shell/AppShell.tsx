@@ -4,6 +4,7 @@ import { School } from "lucide-react";
 import { LanguageProvider } from "@/components/i18n/LanguageProvider";
 import { dictionaryFor, t as translate, type DictKey } from "@/lib/i18n/translate";
 import { homeFor } from "@/lib/auth/user";
+import { getSystem } from "@/lib/domain/systems";
 import type { Locale, User } from "@/lib/types";
 import { BottomNav } from "./BottomNav";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -18,14 +19,19 @@ export function AppShell({
   user,
   schoolName,
   locale,
+  systemId,
   children,
 }: {
   user: User;
   schoolName: string;
   locale: Locale;
+  /** The school system the school runs on; it decides which tool entries the navigation shows. */
+  systemId: string;
   children: ReactNode;
 }) {
   const dict = dictionaryFor(locale);
+  // Only the list of areas crosses to the client components: a system is mostly functions.
+  const areas = getSystem(systemId).areas;
   const t = (key: DictKey) => translate(dict, key);
 
   return (
@@ -54,14 +60,14 @@ export function AppShell({
             </div>
           </div>
           <nav aria-label={t("nav.primary")} className="hidden border-t border-line md:block lg:hidden">
-            <NavList role={user.role} horizontal />
+            <NavList role={user.role} areas={areas} horizontal />
           </nav>
         </header>
 
         <div className="mx-auto flex w-full max-w-7xl flex-1">
           <aside className="hidden w-64 shrink-0 border-r border-line p-4 lg:block print:hidden">
             <nav aria-label={t("nav.primary")}>
-              <NavList role={user.role} />
+              <NavList role={user.role} areas={areas} />
             </nav>
           </aside>
           <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-24 sm:p-6 md:pb-8">
@@ -69,7 +75,7 @@ export function AppShell({
           </main>
         </div>
 
-        <BottomNav role={user.role} />
+        <BottomNav role={user.role} areas={areas} />
       </div>
     </LanguageProvider>
   );

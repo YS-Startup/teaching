@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db/connection";
 import { draftSupportPlan, runFeature } from "@/lib/ai/feature-tools";
+import { currentFeatureName } from "@/lib/ai/directory";
 import { addDays, daysBetween, lastSchoolDays, todayInZone } from "@/lib/domain/dates";
 import { averagePct } from "@/lib/domain/grades";
 import { isLocale, type User } from "@/lib/types";
@@ -245,11 +246,12 @@ export async function draftAiUseReport(actor: User) {
     .all(actor.schoolId, since) as unknown as { feature: string; status: string; n: number }[];
   const actions = new Map<string, { feature: string; count: number; ok: number; fallback: number }>();
   for (const row of actionRows) {
-    const entry = actions.get(row.feature) ?? { feature: row.feature, count: 0, ok: 0, fallback: 0 };
+    const feature = currentFeatureName(row.feature);
+    const entry = actions.get(feature) ?? { feature, count: 0, ok: 0, fallback: 0 };
     entry.count += count(row.n);
     if (row.status === "ok") entry.ok += count(row.n);
     if (row.status === "fallback") entry.fallback += count(row.n);
-    actions.set(row.feature, entry);
+    actions.set(feature, entry);
   }
 
   const alertRows = db

@@ -26,6 +26,8 @@ export interface User {
 }
 
 export interface SchoolPolicy {
+  /** The school system the school runs on; see `src/lib/domain/systems`. */
+  system: string;
   /** Grades whose students may start AI tutor sessions. */
   tutorEnabledGrades: number[];
   defaultSessionLimitMinutes: number;

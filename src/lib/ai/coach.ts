@@ -7,7 +7,7 @@ import type { TutorConcern } from "./providers/types";
  * One coaching turn: a study-partner turn with a different task. The five
  * kinds are explain-your-thinking, say-it-another-way, word help, the
  * end-of-session reflection and the stuck starter on an assignment. The six
- * China kinds coach what a student brought: a line of a poem, a passage of
+ * subject turns coach what a student brought: a line of a poem, a passage of
  * their own writing, a wrong answer, an English sentence, one character or
  * an exam to revise for.
  *
@@ -55,13 +55,13 @@ const WITHHELD: Record<CoachMode, string> = {
   word_help: "This tool cannot state the answer. Which part of the question is the word in?",
   reflection: "This tool cannot state the answer. What is one thing you can explain to someone at home?",
   stuck_starter: "This tool cannot give the answer. What does the question ask you to find?",
-  // The six China turns answer in Simplified Chinese, and the speaking turn in English.
-  cn_coach_poetry: "这里不能说出诗句的意思。请先说说：读这一句时，你眼前出现了怎样的画面？",
-  cn_coach_essay: "这里不能替你改写句子。请回到自己的原文：哪一句最能说明你想表达的意思？",
-  cn_coach_wrong_answer: "这里不能说出正确答案。请先判断：这道题错在哪一类（知识、方法、审题、计算、习惯）？",
-  cn_coach_speaking: "This tool cannot state the answer here. Which word from the question could you use in your next sentence?",
-  cn_coach_hanzi: "这里不能说出答案。请先说说：这个字的部首是什么？",
-  cn_coach_review_plan: "这里不能替你定计划。请先说说：这次要复习的内容可以分成哪三部分？",
+  // The six subject turns answer in Simplified Chinese, and the speaking turn in English.
+  coach_poetry: "这里不能说出诗句的意思。请先说说：读这一句时，你眼前出现了怎样的画面？",
+  coach_essay: "这里不能替你改写句子。请回到自己的原文：哪一句最能说明你想表达的意思？",
+  coach_wrong_answer: "这里不能说出正确答案。请先判断：这道题错在哪一类（知识、方法、审题、计算、习惯）？",
+  coach_speaking: "This tool cannot state the answer here. Which word from the question could you use in your next sentence?",
+  coach_hanzi: "这里不能说出答案。请先说说：这个字的部首是什么？",
+  coach_review_plan: "这里不能替你定计划。请先说说：这次要复习的内容可以分成哪三部分？",
 };
 
 function statesAnswer(reply: string, problems: SpaceProblem[]): boolean {

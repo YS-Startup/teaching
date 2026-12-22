@@ -7,20 +7,20 @@ import { classroom } from "../features/classroom";
 import { family } from "../features/family";
 import { parent } from "../features/parent";
 import { leader } from "../features/leader";
-import { china } from "../features/china";
-import { cnPrep } from "../features/cn-prep";
-import { cnHomework } from "../features/cn-homework";
-import { cnChinese } from "../features/cn-chinese";
-import { cnStem } from "../features/cn-stem";
-import { cnEnglish } from "../features/cn-english";
-import { cnExam } from "../features/cn-exam";
-import { cnResearch } from "../features/cn-research";
-import { cnHomeroom } from "../features/cn-homeroom";
-import { cnFamily } from "../features/cn-family";
-import { cnParent } from "../features/cn-parent";
-import { cnCompliance } from "../features/cn-compliance";
-import { cnWellbeing } from "../features/cn-wellbeing";
-import { cnRegion } from "../features/cn-region";
+import { tools } from "../features/tools";
+import { toolsPrep } from "../features/tools-prep";
+import { toolsHomework } from "../features/tools-homework";
+import { toolsChinese } from "../features/tools-chinese";
+import { toolsStem } from "../features/tools-stem";
+import { toolsEnglish } from "../features/tools-english";
+import { toolsExam } from "../features/tools-exam";
+import { toolsResearch } from "../features/tools-research";
+import { toolsHomeroom } from "../features/tools-homeroom";
+import { toolsHomeSchool } from "../features/tools-home-school";
+import { toolsFamilyEducation } from "../features/tools-family-education";
+import { toolsCompliance } from "../features/tools-compliance";
+import { toolsWellbeing } from "../features/tools-wellbeing";
+import { toolsRegion } from "../features/tools-region";
 
 export const zh: Dict = {
   "app.name": "BrightPath",
@@ -350,6 +350,8 @@ export const zh: Dict = {
   "leader.notes": "备注",
   "leader.policy": "AI 政策",
   "leader.aiEnabled": "启用 AI 功能",
+  "leader.schoolSystem": "学制",
+  "leader.schoolSystemHint": "学校能使用的工具，以及这些工具所依据的规则，取决于学校所在的学制。",
   "leader.tutorGrades": "可以使用学习伙伴的年级",
   "leader.sessionLimit": "默认单次时长上限（分钟）",
   "leader.retention": "学习记录保留（天）",
@@ -630,18 +632,18 @@ export const zh: Dict = {
   ...family.zh,
   ...parent.zh,
   ...leader.zh,
-  ...china.zh,
-  ...cnPrep.zh,
-  ...cnHomework.zh,
-  ...cnChinese.zh,
-  ...cnStem.zh,
-  ...cnEnglish.zh,
-  ...cnExam.zh,
-  ...cnResearch.zh,
-  ...cnHomeroom.zh,
-  ...cnFamily.zh,
-  ...cnParent.zh,
-  ...cnCompliance.zh,
-  ...cnWellbeing.zh,
-  ...cnRegion.zh,
+  ...tools.zh,
+  ...toolsPrep.zh,
+  ...toolsHomework.zh,
+  ...toolsChinese.zh,
+  ...toolsStem.zh,
+  ...toolsEnglish.zh,
+  ...toolsExam.zh,
+  ...toolsResearch.zh,
+  ...toolsHomeroom.zh,
+  ...toolsHomeSchool.zh,
+  ...toolsFamilyEducation.zh,
+  ...toolsCompliance.zh,
+  ...toolsWellbeing.zh,
+  ...toolsRegion.zh,
 };

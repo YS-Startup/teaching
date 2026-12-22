@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const locale = await getRequestLocale(user.locale);
   const school = getSchool(user.schoolId);
   return (
-    <AppShell user={user} schoolName={school.name} locale={locale}>
+    <AppShell user={user} schoolName={school.name} locale={locale} systemId={school.policy.system}>
       {children}
     </AppShell>
   );

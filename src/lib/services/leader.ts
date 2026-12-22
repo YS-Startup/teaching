@@ -1,4 +1,5 @@
 import { getDb, newId, nowIso } from "@/lib/db/connection";
+import { currentFeatureName, storedFeatureNames } from "@/lib/ai/directory";
 import { formatDate } from "@/lib/domain/dates";
 import { getSchool } from "./school";
 import { getSchoolSignals, type StudentSignals } from "./signals";
@@ -233,8 +234,10 @@ export function listAuditLog(
   const clauses = ["a.school_id = ?"];
   const params: (string | number)[] = [schoolId];
   if (filter.feature) {
-    clauses.push("a.feature = ?");
-    params.push(filter.feature);
+    // A row written under the name the feature had before is part of this feature's history.
+    const names = storedFeatureNames(filter.feature);
+    clauses.push(`a.feature IN (${names.map(() => "?").join(", ")})`);
+    params.push(...names);
   }
   if (filter.status) {
     clauses.push("a.status = ?");
@@ -262,7 +265,7 @@ export function listAuditLog(
     id: row.id,
     actorName: row.actor_name,
     actorRole: row.actor_role,
-    feature: row.feature,
+    feature: currentFeatureName(row.feature),
     provider: row.provider,
     model: row.model,
     status: row.status,
@@ -446,6 +449,12 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
     )
     .all(schoolId, since30) as unknown as { feature: string; n: number }[];
 
+  const use = new Map<string, number>();
+  for (const row of useRows) {
+    const feature = currentFeatureName(row.feature);
+    use.set(feature, (use.get(feature) ?? 0) + row.n);
+  }
+
   const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const tutor = db
     .prepare(
@@ -501,7 +510,7 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
     })),
     equity,
     grades,
-    aiUse: useRows.map((row) => ({ feature: row.feature, count: row.n })),
+    aiUse: [...use.entries()].map(([feature, count]) => ({ feature, count })).sort((a, b) => b.count - a.count || a.feature.localeCompare(b.feature)),
     alerts: {
       open: alerts.open ?? 0,
       highOpen: alerts.high_open ?? 0,

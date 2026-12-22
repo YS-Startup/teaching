@@ -210,23 +210,23 @@ export function enforceGuardrails(
 }
 
 /**
- * The six coaching turns for Chinese K-12 schools, named as the audit log
+ * The six subject coaching turns of the Chinese K-12 system, named as the audit log
  * names them. Each asks the student about work they brought; none of them
  * writes anything the student could hand in.
  */
-export const CN_COACH_MODES = [
-  "cn_coach_poetry",
-  "cn_coach_essay",
-  "cn_coach_wrong_answer",
-  "cn_coach_speaking",
-  "cn_coach_hanzi",
-  "cn_coach_review_plan",
+export const SCHOOL_COACH_MODES = [
+  "coach_poetry",
+  "coach_essay",
+  "coach_wrong_answer",
+  "coach_speaking",
+  "coach_hanzi",
+  "coach_review_plan",
 ] as const;
 
-export type CnCoachMode = (typeof CN_COACH_MODES)[number];
+export type SchoolCoachMode = (typeof SCHOOL_COACH_MODES)[number];
 
-export function isCnCoachMode(value: unknown): value is CnCoachMode {
-  return typeof value === "string" && (CN_COACH_MODES as readonly string[]).includes(value);
+export function isSchoolCoachMode(value: unknown): value is SchoolCoachMode {
+  return typeof value === "string" && (SCHOOL_COACH_MODES as readonly string[]).includes(value);
 }
 
 /** Every kind of coaching turn, named as the audit log names it. */
@@ -236,7 +236,7 @@ export type CoachMode =
   | "word_help"
   | "reflection"
   | "stuck_starter"
-  | CnCoachMode;
+  | SchoolCoachMode;
 
 const COACH_TASKS: Record<CoachMode, string> = {
   self_explain:
@@ -249,17 +249,17 @@ const COACH_TASKS: Record<CoachMode, string> = {
     "The student has written one sentence about what they learned. Ask one follow-up question that asks them to give an example or to explain it to someone at home. Add no new information.",
   stuck_starter:
     "The student is stuck on one question. Ask one guiding question that helps them start. Do not state the answer, any part of the answer, or the result of a step.",
-  cn_coach_poetry:
+  coach_poetry:
     "The student has typed one line of a poem. Ask what picture the line brings up, then what the poet may be feeling, as the student imagines it. Never give a reading of the line, never say what the poem means, and never state a fact about the poem or its author.",
-  cn_coach_essay:
+  coach_essay:
     "The student has pasted a passage of their own writing. Ask three questions about it: one about content, one about structure and one about language, quoting the student's own words in each. Never rewrite a sentence for them and never supply new content: the work must be the student's own.",
-  cn_coach_wrong_answer:
+  coach_wrong_answer:
     "The student has described a wrong answer and what they did. Ask them to name the kind of mistake (知识, 方法, 审题, 计算 or 习惯) and the step that was missed. Never state the right answer, or any part of it.",
-  cn_coach_speaking:
+  coach_speaking:
     "The student has written one or two sentences in English. Reply in English with a short continuation of the exchange, then ask one question about a word or phrase in the student's sentences that could be said differently. Give no grammar lecture and do not write the student's sentences for them.",
-  cn_coach_hanzi:
+  coach_hanzi:
     "The student has typed one Chinese character. Ask about its radical, its structure and the characters it could be confused with. Never state a stroke order as fact: say that a dictionary is where to check it.",
-  cn_coach_review_plan:
+  coach_review_plan:
     "The student has typed the exam and the days left. Ask them to split the content into three parts, to say which part is weakest, and how much time each part gets. Never make the plan for them and never decide the order.",
 };
 
@@ -281,11 +281,11 @@ export interface CoachPromptInput {
  * that says what this turn is for.
  */
 export function buildCoachSystemPrompt(input: CoachPromptInput): string {
-  // The six China turns answer in Simplified Chinese, or in English for the speaking turn,
+  // The six subject turns answer in Simplified Chinese, or in English for the speaking turn,
   // whichever language the interface is being read in.
-  const china = isCnCoachMode(input.mode);
-  const replyLanguage = china
-    ? input.mode === "cn_coach_speaking"
+  const subjectTurn = isSchoolCoachMode(input.mode);
+  const replyLanguage = subjectTurn
+    ? input.mode === "coach_speaking"
       ? "English"
       : "Simplified Chinese"
     : LANGUAGE_NAMES[input.locale];
@@ -296,12 +296,12 @@ export function buildCoachSystemPrompt(input: CoachPromptInput): string {
     "- Use function-based phrasing such as \"one way to look at it\". Do not say \"I think\", \"I feel\" or \"I'm proud of you\", and do not claim feelings, a relationship, or a memory of the student.",
     "- Stay on the topic. Do not ask for personal or emotional information. If the student shares personal details, do not repeat them.",
     "- Never promise secrecy. The teacher can see this conversation.",
-    china
+    subjectTurn
       ? `- Keep replies to two to four sentences at a grade ${input.gradeLevel} reading level, and ask at most one or two questions; the essay task is the only one that asks for three.`
       : `- Keep replies to two or three sentences at a grade ${input.gradeLevel} reading level.`,
     "- If the student asks about harm, safety, or anything outside the topic, do not answer it. Say to ask the teacher.",
   ];
-  if (china) {
+  if (subjectTurn) {
     lines.push(
       "- The text the student brought is what this turn is about; the task below says how to coach it.",
       "- Never say that the tool is checking, reviewing or correcting anything, and never mention the safety check.",

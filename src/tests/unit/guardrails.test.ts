@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCoachSystemPrompt,
   buildTutorSystemPrompt,
-  CN_COACH_MODES,
+  SCHOOL_COACH_MODES,
   containsFinalAnswer,
   enforceGuardrails,
   sanitizeTutorReply,
@@ -260,7 +260,7 @@ describe("the coaching prompt", () => {
   const ORIGINAL_MODES: CoachMode[] = ["self_explain", "rephrase", "word_help", "reflection", "stuck_starter"];
 
   it("carries the standing rules and the safety check on every kind of turn", () => {
-    for (const mode of [...ORIGINAL_MODES, ...CN_COACH_MODES]) {
+    for (const mode of [...ORIGINAL_MODES, ...SCHOOL_COACH_MODES]) {
       const text = coachPrompt(mode);
       expect(text, mode).toContain("You are not a person");
       expect(text, mode).toContain("do not claim feelings");
@@ -281,11 +281,11 @@ describe("the coaching prompt", () => {
     }
   });
 
-  it("asks the six China turns for Chinese, or English for the speaking turn, in any interface language", () => {
+  it("asks the six subject turns for Chinese, or English for the speaking turn, in any interface language", () => {
     for (const locale of ["en", "es", "zh"] as const) {
-      for (const mode of CN_COACH_MODES) {
+      for (const mode of SCHOOL_COACH_MODES) {
         const text = coachPrompt(mode, locale);
-        if (mode === "cn_coach_speaking") {
+        if (mode === "coach_speaking") {
           expect(text, `${mode} ${locale}`).toContain("Write in English.");
         } else {
           expect(text, `${mode} ${locale}`).toContain("Write in Simplified Chinese.");
@@ -295,8 +295,8 @@ describe("the coaching prompt", () => {
     }
   });
 
-  it("gives the six China turns the same length, question and no-checking rules", () => {
-    for (const mode of CN_COACH_MODES) {
+  it("gives the six subject turns the same length, question and no-checking rules", () => {
+    for (const mode of SCHOOL_COACH_MODES) {
       const text = coachPrompt(mode);
       expect(text, mode).toContain("two to four sentences");
       expect(text, mode).toContain("at most one or two questions");
@@ -306,15 +306,15 @@ describe("the coaching prompt", () => {
     }
   });
 
-  it("says what each China turn must not do", () => {
-    expect(coachPrompt("cn_coach_poetry")).toContain("Never give a reading of the line");
-    expect(coachPrompt("cn_coach_poetry")).toContain("never say what the poem means");
-    expect(coachPrompt("cn_coach_essay")).toContain("Ask three questions about it");
-    expect(coachPrompt("cn_coach_essay")).toContain("Never rewrite a sentence for them");
-    expect(coachPrompt("cn_coach_wrong_answer")).toContain("Never state the right answer");
-    expect(coachPrompt("cn_coach_wrong_answer")).toContain("知识, 方法, 审题, 计算 or 习惯");
-    expect(coachPrompt("cn_coach_speaking")).toContain("no grammar lecture");
-    expect(coachPrompt("cn_coach_hanzi")).toContain("Never state a stroke order as fact");
-    expect(coachPrompt("cn_coach_review_plan")).toContain("Never make the plan for them");
+  it("says what each subject turn must not do", () => {
+    expect(coachPrompt("coach_poetry")).toContain("Never give a reading of the line");
+    expect(coachPrompt("coach_poetry")).toContain("never say what the poem means");
+    expect(coachPrompt("coach_essay")).toContain("Ask three questions about it");
+    expect(coachPrompt("coach_essay")).toContain("Never rewrite a sentence for them");
+    expect(coachPrompt("coach_wrong_answer")).toContain("Never state the right answer");
+    expect(coachPrompt("coach_wrong_answer")).toContain("知识, 方法, 审题, 计算 or 习惯");
+    expect(coachPrompt("coach_speaking")).toContain("no grammar lecture");
+    expect(coachPrompt("coach_hanzi")).toContain("Never state a stroke order as fact");
+    expect(coachPrompt("coach_review_plan")).toContain("Never make the plan for them");
   });
 });

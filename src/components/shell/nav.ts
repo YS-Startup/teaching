@@ -19,6 +19,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
+import type { SystemAreas } from "@/lib/domain/systems";
 import type { DictKey } from "@/lib/i18n/translate";
 import type { Role } from "@/lib/types";
 
@@ -26,6 +27,8 @@ export interface NavItem {
   href: string;
   labelKey: DictKey;
   icon: LucideIcon;
+  /** Set when the entry exists only for a school whose system has tools for this role. */
+  needs?: "teacher" | "parent" | "leader";
 }
 
 /** One level of navigation per role. */
@@ -45,7 +48,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/teacher/tutor", labelKey: "nav.spaces", icon: Bot },
     { href: "/teacher/messages", labelKey: "nav.messages", icon: Mail },
     { href: "/teacher/forms", labelKey: "nav.forms", icon: FileText },
-    { href: "/teacher/china", labelKey: "nav.chinaTeacher", icon: Languages },
+    { href: "/teacher/tools", labelKey: "nav.teachingTools", icon: Languages, needs: "teacher" },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
   parent: [
@@ -53,7 +56,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/parent/messages", labelKey: "nav.messages", icon: Mail },
     { href: "/parent/ai-info", labelKey: "nav.aiInfo", icon: Info },
     { href: "/parent/forms", labelKey: "nav.forms", icon: FileText },
-    { href: "/parent/china", labelKey: "nav.chinaParent", icon: Languages },
+    { href: "/parent/family-education", labelKey: "nav.familyEducation", icon: Languages, needs: "parent" },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
   leader: [
@@ -64,10 +67,15 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/leader/briefings", labelKey: "nav.briefings", icon: Presentation },
     { href: "/leader/announcements", labelKey: "nav.announcements", icon: Megaphone },
     { href: "/leader/forms", labelKey: "nav.forms", icon: FileText },
-    { href: "/leader/china", labelKey: "nav.chinaLeader", icon: Languages },
+    { href: "/leader/operations", labelKey: "nav.operations", icon: Languages, needs: "leader" },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
 };
+
+/** The entries for a role, without those the school's system has no tools for. */
+export function navFor(role: Role, areas: SystemAreas): NavItem[] {
+  return NAV[role].filter((item) => !item.needs || areas[item.needs].length > 0);
+}
 
 /** How many destinations sit in the mobile tab bar before the rest go under "More". */
 export const MOBILE_TABS = 4;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUDIT_FEATURES, COACH_FEATURES, FEATURE_DIRECTORY } from "@/lib/ai/directory";
+import { AUDIT_FEATURES, COACH_FEATURES, currentFeatureName, FEATURE_DIRECTORY, storedFeatureNames } from "@/lib/ai/directory";
 import { FEATURES, type FeatureToolName } from "@/lib/ai/features";
 import { en } from "@/lib/i18n/dictionaries/en";
 import { es } from "@/lib/i18n/dictionaries/es";
@@ -64,8 +64,8 @@ function offlineAnswer(name: FeatureToolName): unknown {
 describe("the feature registry", () => {
   it("has a tool for every planned feature", () => {
     // The eight of the first release, the 44 of the fifty that run as tools,
-    // and the 94 of the hundred China features that run as tools. The other
-    // six China features are coaching turns and have no entry here.
+    // and the 94 of the hundred features that run as tools. The other
+    // six are coaching turns and have no entry here.
     expect(names.length).toBe(146);
     for (const name of names) {
       expect(FEATURES[name].name).toBe(name);
@@ -122,6 +122,33 @@ describe("the feature directory", () => {
         expect(about, `${locale} description for ${feature}`).toBeTruthy();
         expect(about).not.toBe(`ai.${feature}.about`);
       }
+    }
+  });
+});
+
+describe("the names features were first registered under", () => {
+  it("reads an earlier name as the name the feature has now", () => {
+    expect(currentFeatureName("cn_essay_feedback")).toBe("essay_feedback");
+    expect(currentFeatureName("cn_coach_poetry")).toBe("coach_poetry");
+    expect(currentFeatureName("cn_pipia")).toBe("privacy_impact_assessment");
+    expect(currentFeatureName("cn_zzpj_comment")).toBe("holistic_comment");
+    expect(currentFeatureName("cn_migrant_report")).toBe("mobile_students_report");
+  });
+
+  it("leaves a name that is already current, or that nothing is registered under, as it is", () => {
+    for (const feature of AUDIT_FEATURES) expect(currentFeatureName(feature)).toBe(feature);
+    expect(currentFeatureName("cn_nope")).toBe("cn_nope");
+    expect(currentFeatureName("tutor")).toBe("tutor");
+    // Names every object inherits are not features.
+    expect(currentFeatureName("toString")).toBe("toString");
+    expect(currentFeatureName("cn_toString")).toBe("cn_toString");
+  });
+
+  it("lists every name a feature has been stored under, and maps each back to it", () => {
+    expect(storedFeatureNames("essay_feedback")).toEqual(["essay_feedback", "cn_essay_feedback"]);
+    expect(storedFeatureNames("privacy_impact_assessment")).toEqual(["privacy_impact_assessment", "cn_privacy_impact_assessment", "cn_pipia"]);
+    for (const feature of AUDIT_FEATURES) {
+      for (const name of storedFeatureNames(feature)) expect(currentFeatureName(name), name).toBe(feature);
     }
   });
 });

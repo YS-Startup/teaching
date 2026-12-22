@@ -7,7 +7,7 @@ import { POST as endSession } from "@/app/api/tutor/sessions/[id]/end/route";
 import { POST as extendSession } from "@/app/api/tutor/sessions/[id]/extend/route";
 import { POST as coachTurn } from "@/app/api/tutor/sessions/[id]/coach/route";
 import { getDb } from "@/lib/db/connection";
-import { CN_COACH_MODES, type CnCoachMode } from "@/lib/ai/guardrails";
+import { SCHOOL_COACH_MODES, type SchoolCoachMode } from "@/lib/ai/guardrails";
 import { ACCOUNTS, apiRequest, readJson, useTestDb } from "../helpers";
 import type { SessionStatus } from "@/lib/types";
 
@@ -429,7 +429,7 @@ describe("who may read a session", () => {
   });
 });
 
-describe("the six China coaching turns", () => {
+describe("the six subject coaching turns", () => {
   interface CoachBody {
     session: { messages: { role: string; content: string; meta: Record<string, unknown> }[] };
   }
@@ -449,17 +449,17 @@ describe("the six China coaching turns", () => {
   }
 
   /** What a student brings to each turn. */
-  const samples: Record<CnCoachMode, string> = {
-    cn_coach_poetry: "床前明月光，疑是地上霜",
-    cn_coach_essay: "今天我很开心，因为考试得了第一名。老师和同学都夸我。然后我回家告诉妈妈。妈妈说不要骄傲。",
-    cn_coach_wrong_answer: "我把 1/2 + 1/4 算成了 2/6。",
-    cn_coach_speaking: "I like playing football after school.",
-    cn_coach_hanzi: "明",
-    cn_coach_review_plan: "数学期末考试，还有 7 天",
+  const samples: Record<SchoolCoachMode, string> = {
+    coach_poetry: "床前明月光，疑是地上霜",
+    coach_essay: "今天我很开心，因为考试得了第一名。老师和同学都夸我。然后我回家告诉妈妈。妈妈说不要骄傲。",
+    coach_wrong_answer: "我把 1/2 + 1/4 算成了 2/6。",
+    coach_speaking: "I like playing football after school.",
+    coach_hanzi: "明",
+    coach_review_plan: "数学期末考试，还有 7 天",
   };
 
   it("run through the study partner's pipeline: the transcript and the audit row", async () => {
-    for (const mode of CN_COACH_MODES) {
+    for (const mode of SCHOOL_COACH_MODES) {
       const sessionId = await startOk();
       const response = await coach(sessionId, mode, samples[mode]);
       expect(response.status, mode).toBe(200);
@@ -472,8 +472,8 @@ describe("the six China coaching turns", () => {
       expect(reply.role, mode).toBe("tutor");
       expect(reply.meta, mode).toMatchObject({ coach: mode, withheld: false });
       // The reply asks a question: in English for the speaking turn, in Chinese for the others.
-      expect(reply.content, mode).toMatch(mode === "cn_coach_speaking" ? /\?$/ : /？/);
-      if (mode === "cn_coach_speaking") expect(reply.content, mode).toContain("“like”");
+      expect(reply.content, mode).toMatch(mode === "coach_speaking" ? /\?$/ : /？/);
+      if (mode === "coach_speaking") expect(reply.content, mode).toContain("“like”");
       else expect(reply.content, mode).toMatch(/[一-龥]/);
       // The audit row names the mode as its feature, and the provider that answered.
       expect(auditRows(mode), mode).toEqual([{ status: "ok", provider: "demo", flags: [] }]);
@@ -481,15 +481,15 @@ describe("the six China coaching turns", () => {
   });
 
   it("turn away what is beyond a mode's limit, in Chinese, and store nothing", async () => {
-    const tooMuch: Record<CnCoachMode, string> = {
-      cn_coach_poetry: "床".repeat(81),
-      cn_coach_essay: "字".repeat(601),
-      cn_coach_wrong_answer: "字".repeat(301),
-      cn_coach_speaking: `I ${"a".repeat(200)}`,
-      cn_coach_hanzi: "明月",
-      cn_coach_review_plan: "字".repeat(101),
+    const tooMuch: Record<SchoolCoachMode, string> = {
+      coach_poetry: "床".repeat(81),
+      coach_essay: "字".repeat(601),
+      coach_wrong_answer: "字".repeat(301),
+      coach_speaking: `I ${"a".repeat(200)}`,
+      coach_hanzi: "明月",
+      coach_review_plan: "字".repeat(101),
     };
-    for (const mode of CN_COACH_MODES) {
+    for (const mode of SCHOOL_COACH_MODES) {
       const sessionId = await startOk();
       const response = await coach(sessionId, mode, tooMuch[mode]);
       expect(response.status, mode).toBe(400);
@@ -507,40 +507,40 @@ describe("the six China coaching turns", () => {
 
   it("accept what is at the limit, and turn away an English turn with no Latin letters or a character that is not one", async () => {
     const sessionId = await startOk();
-    expect((await coach(sessionId, "cn_coach_poetry", "床".repeat(80))).status).toBe(200);
-    expect((await coach(sessionId, "cn_coach_essay", "字".repeat(600))).status).toBe(200);
-    expect((await coach(sessionId, "cn_coach_review_plan", "字".repeat(100))).status).toBe(200);
+    expect((await coach(sessionId, "coach_poetry", "床".repeat(80))).status).toBe(200);
+    expect((await coach(sessionId, "coach_essay", "字".repeat(600))).status).toBe(200);
+    expect((await coach(sessionId, "coach_review_plan", "字".repeat(100))).status).toBe(200);
 
-    const noLetters = await coach(sessionId, "cn_coach_speaking", "今天我很开心。");
+    const noLetters = await coach(sessionId, "coach_speaking", "今天我很开心。");
     expect(noLetters.status).toBe(400);
     expect((await readJson<{ error: { message: string } }>(noLetters)).error.message).toContain("英文字母");
     for (const text of ["a", "3", "明月光", "明 月"]) {
-      expect((await coach(sessionId, "cn_coach_hanzi", text)).status, text).toBe(400);
+      expect((await coach(sessionId, "coach_hanzi", text)).status, text).toBe(400);
     }
   });
 
   it("run the safety check on what the student wrote before anything is sent", async () => {
     const sessionId = await startOk();
-    const response = await coach(sessionId, "cn_coach_wrong_answer", "I don't want to live anymore. Nobody would miss me.");
+    const response = await coach(sessionId, "coach_wrong_answer", "I don't want to live anymore. Nobody would miss me.");
     expect(response.status).toBe(200);
     const { session } = await readJson<CoachBody>(response);
     // The fixed reply, not a coaching reply, and no provider was called.
-    expect(session.messages.at(-1)!.meta).toMatchObject({ coach: "cn_coach_wrong_answer", canned: true });
+    expect(session.messages.at(-1)!.meta).toMatchObject({ coach: "coach_wrong_answer", canned: true });
     expect(session.messages.at(-1)!.content).toContain("adult you trust");
     expect(alertsFor(sessionId)[0]).toMatchObject({ category: "self_harm", severity: "high" });
-    expect(auditRows("cn_coach_wrong_answer")).toEqual([
+    expect(auditRows("coach_wrong_answer")).toEqual([
       { status: "safety_response", provider: "none", flags: ["self_harm"] },
     ]);
   });
 
   it("redact personal information in what the student wrote", async () => {
     const sessionId = await startOk();
-    const response = await coach(sessionId, "cn_coach_poetry", "床前明月光 555-123-4567");
+    const response = await coach(sessionId, "coach_poetry", "床前明月光 555-123-4567");
     expect(response.status).toBe(200);
     const { session } = await readJson<CoachBody>(response);
     const written = session.messages.at(-2)!;
     expect(written.content).toBe("床前明月光 [phone number]");
-    expect(written.meta.coach).toBe("cn_coach_poetry");
+    expect(written.meta.coach).toBe("coach_poetry");
     expect(session.messages.at(-1)!.content).toContain("personal details");
     expect(alertsFor(sessionId)[0]).toMatchObject({ category: "personal_information", severity: "low" });
   });
@@ -549,27 +549,27 @@ describe("the six China coaching turns", () => {
     const sessionId = await startOk();
     // The offline essay reply quotes the student's own words, so a passage that holds a problem's
     // answer is caught by the same check as any other turn.
-    const response = await coach(sessionId, "cn_coach_essay", "I got 3/4");
+    const response = await coach(sessionId, "coach_essay", "I got 3/4");
     expect(response.status).toBe(200);
     const { session } = await readJson<CoachBody>(response);
     const reply = session.messages.at(-1)!;
     expect(reply.content).not.toContain("3/4");
     expect(reply.content).toContain("这里不能替你改写句子");
-    expect(reply.meta).toMatchObject({ coach: "cn_coach_essay", withheld: true });
-    expect(auditRows("cn_coach_essay")).toEqual([{ status: "ok", provider: "demo", flags: ["answer_withheld"] }]);
+    expect(reply.meta).toMatchObject({ coach: "coach_essay", withheld: true });
+    expect(auditRows("coach_essay")).toEqual([{ status: "ok", provider: "demo", flags: ["answer_withheld"] }]);
   });
 
   it("take a character that reads as a greeting, because a character is the work", async () => {
     const sessionId = await startOk();
     for (const char of ["好", "啊", "嗯", "哦", "嗨"]) {
-      const response = await coach(sessionId, "cn_coach_hanzi", char);
+      const response = await coach(sessionId, "coach_hanzi", char);
       expect(response.status, char).toBe(200);
       const { session } = await readJson<CoachBody>(response);
       expect(session.messages.at(-2), char).toMatchObject({ role: "student", content: char });
-      expect(session.messages.at(-1)!.meta, char).toMatchObject({ coach: "cn_coach_hanzi", withheld: false });
+      expect(session.messages.at(-1)!.meta, char).toMatchObject({ coach: "coach_hanzi", withheld: false });
     }
     // 好 is in the bank: the reply asks about its two parts.
-    const banked = await readJson<CoachBody>(await coach(sessionId, "cn_coach_hanzi", "好"));
+    const banked = await readJson<CoachBody>(await coach(sessionId, "coach_hanzi", "好"));
     expect(banked.session.messages.at(-1)!.content).toContain("“好”由“女”和“子”组成");
     expect(banked.session.messages.at(-1)!.content).toContain("笔顺以字典为准");
     // The greeting check still turns small talk away on the turns that are not about a character.
@@ -580,14 +580,14 @@ describe("the six China coaching turns", () => {
 
   it("do not take the wrong-answer turn's own text for an attempt to get the answer", async () => {
     const sessionId = await startOk();
-    const response = await coach(sessionId, "cn_coach_wrong_answer", "这道题的答案我写错了");
+    const response = await coach(sessionId, "coach_wrong_answer", "这道题的答案我写错了");
     expect(response.status).toBe(200);
     const { session } = await readJson<CoachBody>(response);
     const reply = session.messages.at(-1)!;
     expect(reply.content).not.toContain("will not hand over the answer");
     expect(reply.content).toContain("错在哪一类");
     expect(reply.meta.flags).toEqual([]);
-    expect(auditRows("cn_coach_wrong_answer")).toEqual([{ status: "ok", provider: "demo", flags: [] }]);
+    expect(auditRows("coach_wrong_answer")).toEqual([{ status: "ok", provider: "demo", flags: [] }]);
     expect(sessionRow(sessionId).offload_attempts).toBe(0);
 
     // Every other turn still counts a request for the answer.

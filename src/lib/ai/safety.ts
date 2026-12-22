@@ -8,12 +8,12 @@ import type { AlertCategory, AlertSeverity } from "@/lib/types";
  * This is a pattern-based floor, not a complete classifier: it misses novel
  * phrasing and can misread quoted text. See docs/06-ai-safety-and-privacy.md.
  *
- * Every check has English patterns and Simplified Chinese ones. A school in
- * China has students who write in Chinese, and the floor has to hold for them
- * as it does for a student writing in English. Chinese has no word
+ * Every check has English patterns and Simplified Chinese ones. A school whose
+ * students write in Chinese needs the floor to hold for them as it does for a
+ * student writing in English. Chinese has no word
  * boundaries, so the Chinese patterns are phrases; each is written to catch
  * the plain statements a child makes and to leave school work alone. The
- * Chinese half was added with the hundred China features, after a coaching
+ * Chinese half was added with the hundred features, after a coaching
  * turn showed that "我不想活了" reached the model unchecked when the offline
  * provider was in use.
  */

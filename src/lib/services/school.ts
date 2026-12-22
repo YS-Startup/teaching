@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db/connection";
+import { DEFAULT_SYSTEM_ID, getSystem, isSystemId } from "@/lib/domain/systems";
 import type { SchoolPolicy } from "@/lib/types";
 
 export interface School {
@@ -16,6 +17,7 @@ export class ValidationError extends Error {
 }
 
 export const DEFAULT_POLICY: SchoolPolicy = {
+  system: DEFAULT_SYSTEM_ID,
   tutorEnabledGrades: [4, 5, 6, 7],
   defaultSessionLimitMinutes: 20,
   retentionDays: 365,
@@ -27,7 +29,8 @@ export const DEFAULT_POLICY: SchoolPolicy = {
 
 export function parsePolicy(json: string): SchoolPolicy {
   const raw = JSON.parse(json) as Partial<SchoolPolicy>;
-  return { ...DEFAULT_POLICY, ...raw };
+  // A policy written before systems existed, or one naming a system that is not shipped, runs on the default.
+  return { ...DEFAULT_POLICY, ...raw, system: getSystem(raw.system).id };
 }
 
 export function getSchool(schoolId: string): School {
@@ -50,6 +53,12 @@ export function updatePolicy(schoolId: string, patch: Partial<SchoolPolicy>): Sc
   const current = getSchool(schoolId).policy;
   const next: SchoolPolicy = { ...current };
 
+  if (patch.system !== undefined) {
+    if (!isSystemId(patch.system)) {
+      throw new ValidationError("Unknown school system.");
+    }
+    next.system = patch.system;
+  }
   if (patch.tutorEnabledGrades !== undefined) {
     if (!Array.isArray(patch.tutorEnabledGrades)) {
       throw new ValidationError("Tutor grades must be a list of grade numbers.");

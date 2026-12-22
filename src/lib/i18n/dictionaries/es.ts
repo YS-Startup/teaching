@@ -7,20 +7,20 @@ import { classroom } from "../features/classroom";
 import { family } from "../features/family";
 import { parent } from "../features/parent";
 import { leader } from "../features/leader";
-import { china } from "../features/china";
-import { cnPrep } from "../features/cn-prep";
-import { cnHomework } from "../features/cn-homework";
-import { cnChinese } from "../features/cn-chinese";
-import { cnStem } from "../features/cn-stem";
-import { cnEnglish } from "../features/cn-english";
-import { cnExam } from "../features/cn-exam";
-import { cnResearch } from "../features/cn-research";
-import { cnHomeroom } from "../features/cn-homeroom";
-import { cnFamily } from "../features/cn-family";
-import { cnParent } from "../features/cn-parent";
-import { cnCompliance } from "../features/cn-compliance";
-import { cnWellbeing } from "../features/cn-wellbeing";
-import { cnRegion } from "../features/cn-region";
+import { tools } from "../features/tools";
+import { toolsPrep } from "../features/tools-prep";
+import { toolsHomework } from "../features/tools-homework";
+import { toolsChinese } from "../features/tools-chinese";
+import { toolsStem } from "../features/tools-stem";
+import { toolsEnglish } from "../features/tools-english";
+import { toolsExam } from "../features/tools-exam";
+import { toolsResearch } from "../features/tools-research";
+import { toolsHomeroom } from "../features/tools-homeroom";
+import { toolsHomeSchool } from "../features/tools-home-school";
+import { toolsFamilyEducation } from "../features/tools-family-education";
+import { toolsCompliance } from "../features/tools-compliance";
+import { toolsWellbeing } from "../features/tools-wellbeing";
+import { toolsRegion } from "../features/tools-region";
 
 export const es: Dict = {
   "app.name": "BrightPath",
@@ -350,6 +350,8 @@ export const es: Dict = {
   "leader.notes": "Nota",
   "leader.policy": "Política de IA",
   "leader.aiEnabled": "Funciones de IA habilitadas",
+  "leader.schoolSystem": "Sistema escolar",
+  "leader.schoolSystemHint": "Las herramientas que se ofrecen a una escuela, y los datos que indican, siguen su sistema.",
   "leader.tutorGrades": "Grados que pueden usar el compañero de estudio",
   "leader.sessionLimit": "Límite de sesión predeterminado (minutos)",
   "leader.retention": "Conservar las transcripciones durante (días)",
@@ -633,18 +635,18 @@ export const es: Dict = {
   ...family.es,
   ...parent.es,
   ...leader.es,
-  ...china.es,
-  ...cnPrep.es,
-  ...cnHomework.es,
-  ...cnChinese.es,
-  ...cnStem.es,
-  ...cnEnglish.es,
-  ...cnExam.es,
-  ...cnResearch.es,
-  ...cnHomeroom.es,
-  ...cnFamily.es,
-  ...cnParent.es,
-  ...cnCompliance.es,
-  ...cnWellbeing.es,
-  ...cnRegion.es,
+  ...tools.es,
+  ...toolsPrep.es,
+  ...toolsHomework.es,
+  ...toolsChinese.es,
+  ...toolsStem.es,
+  ...toolsEnglish.es,
+  ...toolsExam.es,
+  ...toolsResearch.es,
+  ...toolsHomeroom.es,
+  ...toolsHomeSchool.es,
+  ...toolsFamilyEducation.es,
+  ...toolsCompliance.es,
+  ...toolsWellbeing.es,
+  ...toolsRegion.es,
 };

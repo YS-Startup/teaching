@@ -6,8 +6,9 @@ import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { cn } from "@/components/ui/cn";
+import type { SystemAreas } from "@/lib/domain/systems";
 import type { Role } from "@/lib/types";
-import { isActive, MOBILE_TABS, NAV } from "./nav";
+import { isActive, MOBILE_TABS, NAV, navFor } from "./nav";
 import { navLinkClasses } from "./NavList";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { SignOutButton } from "./SignOutButton";
@@ -17,10 +18,10 @@ import { SignOutButton } from "./SignOutButton";
  * "More". The sheet traps focus, closes on Escape, and returns focus to the
  * button that opened it.
  */
-export function BottomNav({ role }: { role: Role }) {
+export function BottomNav({ role, areas }: { role: Role; areas?: SystemAreas }) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const items = NAV[role];
+  const items = areas ? navFor(role, areas) : NAV[role];
   const tabs = items.length > MOBILE_TABS ? items.slice(0, MOBILE_TABS) : items;
   const overflow = items.length > MOBILE_TABS ? items.slice(MOBILE_TABS) : [];
   const [open, setOpen] = useState(false);

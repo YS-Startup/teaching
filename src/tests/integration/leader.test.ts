@@ -280,6 +280,32 @@ describe("AI policy", () => {
     expect(filteredBody.audit.length).toBeGreaterThan(0);
     expect(filteredBody.audit.every((row) => row.feature === "tutor")).toBe(true);
   });
+
+  it("reads rows written under an earlier feature name under the name the feature has now", async () => {
+    const insert = getDb().prepare(
+      `INSERT INTO ai_audit_log (id, school_id, actor_id, actor_role, feature, provider, model, status, summary, flags_json, created_at)
+       VALUES (?, 'sch_maple', ?, 'teacher', ?, 'demo', 'demo-offline-v1', 'ok', 'A draft', '[]', ?)`,
+    );
+    const now = new Date().toISOString();
+    insert.run("aud_earlier_1", ACCOUNTS.teacher.id, "cn_essay_feedback", now);
+    insert.run("aud_earlier_2", ACCOUNTS.teacher.id, "cn_pipia", now);
+    insert.run("aud_earlier_3", ACCOUNTS.teacher.id, "cn_coach_poetry", now);
+
+    const all = await readJson<{ audit: { feature: string }[] }>(await policy(apiRequest("/api/leader/policy", { user: ACCOUNTS.leader })));
+    const features = all.audit.map((row) => row.feature);
+    expect(features).toContain("essay_feedback");
+    expect(features).toContain("privacy_impact_assessment");
+    expect(features).toContain("coach_poetry");
+    expect(features.some((feature) => feature.startsWith("cn_"))).toBe(false);
+
+    // The filter a leader uses finds the whole history of a feature, whichever name it was written with.
+    for (const feature of ["essay_feedback", "privacy_impact_assessment", "coach_poetry"]) {
+      const filtered = await readJson<{ audit: { feature: string }[] }>(
+        await policy(apiRequest(`/api/leader/policy?feature=${feature}`, { user: ACCOUNTS.leader })),
+      );
+      expect(filtered.audit.map((row) => row.feature)).toEqual([feature]);
+    }
+  });
 });
 
 describe("announcements", () => {

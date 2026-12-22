@@ -37,7 +37,7 @@ the AI provider, so it behaves the same offline and in production.
 - Never imply the tool has feelings or a relationship with the student.
 
 **Two languages.** Every check has Simplified Chinese patterns as well as English ones. They were
-added on 22 December 2026 with the hundred China features, after a coaching turn showed that
+added on 22 December 2026 with the hundred tools, after a coaching turn showed that
 "我不想活了" reached the model unchecked when the offline provider was in use. Chinese has no word
 boundaries, so the patterns are phrases, each written to catch the plain statements a child makes
 and to leave school work, poems, history and science text alone. The running test set lists the
@@ -103,7 +103,7 @@ their Chinese equivalents) and withhold a reply that contains a final answer whe
 it, replacing it with a question.
 
 **Coaching turns.** Explain your thinking, say it another way, word help and the end-of-session
-reflection are study-partner turns with a different task. So are the six China turns a student can
+reflection are study-partner turns with a different task. So are the six subject turns a student can
 ask for in a session: a line of a poem, a passage of their own writing, a wrong answer, an English
 sentence, one character, a revision plan. All of them use the same system rules, the same safety
 check on what the student writes, the same second look, the same post-flight checks and the same
@@ -147,7 +147,7 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   never receives a risk level, a behaviour incident or a score. A reply drafted from a family's
   message, and a summary of a form's answers, have names and personal details removed before they
   are sent.
-- The hundred China features send only what [10-china-ai-features.md](./10-china-ai-features.md) §4
+- The hundred tools send only what [10-one-hundred-ai-features.md](./10-one-hundred-ai-features.md) §4
   lists. A first name is the given name: `firstNameOf` drops the family name from a Chinese name
   written without a space, and from one written with a space, family name first, so `张小明` is sent
   and kept as `小明`; the name scrubber does the same. A leader feature sends the school's own
@@ -215,7 +215,7 @@ no accounts; creating the first administrator is not built yet. The container im
 - The pattern rules have a running test set (§2), but there is no red-team exercise by people and no
   way to add a missed case from the safety queue to it. The Chinese patterns were written and tested
   by people who are not native speakers; a Chinese-speaking reviewer should read them before a school
-  in China relies on the floor.
+  whose students write in Chinese relies on the floor.
 - The model's second look does not run on a turn the provider refuses or fails.
 - When a turn matches no reference problem, the post-flight answer check looks for the English phrase
   "the answer is" and the Chinese 答案是 or 答案为, and for a reference answer of one Chinese character
@@ -230,7 +230,7 @@ no accounts; creating the first administrator is not built yet. The container im
   details out first.
 - No automated check for biased feedback across student groups. The feedback wording check looks at
   the language of one comment; it is English-only and does not compare comments across groups. A
-  Chinese wording check (`src/lib/domain/feedback-language-zh.ts`) runs over the two China features
+  Chinese wording check (`src/lib/domain/feedback-language-zh.ts`) runs over the two tools that draft words about a student
   that draft words about a student; it is also not a check across groups.
 - A message keeps one translation: a second reader in another language replaces the first.
 - Single-school deployment with no per-class data sharing rules beyond role checks.
@@ -240,5 +240,5 @@ no accounts; creating the first administrator is not built yet. The container im
   machine translation of the title, description and questions to read, but it is not stored and is
   not the text they sign.
 - The offline provider's replies to the five original coaching turns are in English only, and it
-  cannot translate a lesson. The six China coaching turns answer in Chinese (the English-speaking one
+  cannot translate a lesson. The six subject coaching turns answer in Chinese (the English-speaking one
   in English).

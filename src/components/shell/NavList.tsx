@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { cn } from "@/components/ui/cn";
+import type { SystemAreas } from "@/lib/domain/systems";
 import type { Role } from "@/lib/types";
-import { isActive, NAV } from "./nav";
+import { isActive, NAV, navFor } from "./nav";
 
 export function navLinkClasses(active: boolean): string {
   return cn(
@@ -15,12 +16,12 @@ export function navLinkClasses(active: boolean): string {
 }
 
 /** Sidebar list for desktop and the horizontal row for tablets. */
-export function NavList({ role, horizontal = false }: { role: Role; horizontal?: boolean }) {
+export function NavList({ role, areas, horizontal = false }: { role: Role; areas?: SystemAreas; horizontal?: boolean }) {
   const pathname = usePathname();
   const { t } = useLanguage();
   return (
     <ul className={cn(horizontal ? "flex gap-1 overflow-x-auto px-4 py-1" : "space-y-1")}>
-      {NAV[role].map((item) => {
+      {(areas ? navFor(role, areas) : NAV[role]).map((item) => {
         const Icon = item.icon;
         const active = isActive(pathname, item.href);
         return (

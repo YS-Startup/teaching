@@ -29,6 +29,7 @@ export const DEMO_ACCOUNTS = {
 } as const;
 
 const DEFAULT_POLICY: SchoolPolicy = {
+  system: "cn-k12",
   tutorEnabledGrades: [4, 5, 6, 7],
   defaultSessionLimitMinutes: 20,
   retentionDays: 365,

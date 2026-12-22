@@ -5,15 +5,17 @@ import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { listSystems } from "@/lib/domain/systems";
 import type { SchoolPolicy } from "@/lib/types";
 import { PolicyStatement } from "@/components/ai/PolicyStatement";
 
 const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-/** The school's AI policy: who may use the tutor, for how long, and who is the safeguarding lead. */
+/** The school's AI policy: the system it runs on, who may use the tutor, for how long, and who is the safeguarding lead. */
 export function PolicyForm({ initial }: { initial: SchoolPolicy }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
+  const [system, setSystem] = useState(initial.system);
   const [aiEnabled, setAiEnabled] = useState(initial.aiEnabled);
   const [grades, setGrades] = useState<number[]>(initial.tutorEnabledGrades);
   const [limit, setLimit] = useState(initial.defaultSessionLimitMinutes);
@@ -41,6 +43,7 @@ export function PolicyForm({ initial }: { initial: SchoolPolicy }) {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          system,
           aiEnabled,
           tutorEnabledGrades: grades,
           defaultSessionLimitMinutes: limit,
@@ -70,6 +73,16 @@ export function PolicyForm({ initial }: { initial: SchoolPolicy }) {
         <input type="checkbox" checked={aiEnabled} onChange={(event) => setAiEnabled(event.target.checked)} className="h-4 w-4" />
         <span className="text-ink">{t("leader.aiEnabled")}</span>
       </label>
+
+      <Field label={t("leader.schoolSystem")} htmlFor="policy-system" hint={t("leader.schoolSystemHint")}>
+        <select id="policy-system" value={system} onChange={(event) => setSystem(event.target.value)} className={inputClasses}>
+          {listSystems().map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name[locale]}
+            </option>
+          ))}
+        </select>
+      </Field>
 
       <fieldset>
         <legend className="text-sm font-medium text-ink">{t("leader.tutorGrades")}</legend>

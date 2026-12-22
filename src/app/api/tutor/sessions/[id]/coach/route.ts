@@ -4,7 +4,7 @@ import { AiFeatureError, coachInSession, isSessionCoachMode } from "@/lib/servic
 
 /**
  * A coaching turn in a study session: explain your thinking, say it another
- * way, word help, or one of the six China turns. It goes through the study
+ * way, word help, or one of the six subject turns. It goes through the study
  * partner's own pipeline.
  */
 export const POST = aiRoute<{ id: string }>(["student"], async ({ user, params, body }) => {

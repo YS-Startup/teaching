@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db/connection";
 import { getLesson } from "@/lib/ai-literacy";
 import { runCoachTurn } from "@/lib/ai/coach";
 import { runFeature } from "@/lib/ai/feature-tools";
-import { CN_COACH_MODES, isCnCoachMode, type CnCoachMode } from "@/lib/ai/guardrails";
+import { SCHOOL_COACH_MODES, isSchoolCoachMode, type SchoolCoachMode } from "@/lib/ai/guardrails";
 import { SAFETY_REPLIES } from "@/lib/ai/responses";
 import { alertExcerpt, assessStudentMessage } from "@/lib/ai/safety";
 import {
@@ -30,43 +30,43 @@ const MAX_STARTERS = 5;
 
 /**
  * The coaching turns a student may ask for in a study session: explain your
- * thinking, say it another way, word help, and the six China turns.
+ * thinking, say it another way, word help, and the six subject turns.
  */
-export type SessionCoachMode = CoachTurnMode | CnCoachMode;
+export type SessionCoachMode = CoachTurnMode | SchoolCoachMode;
 
-const SESSION_COACH_MODES: readonly SessionCoachMode[] = ["self_explain", "rephrase", "word_help", ...CN_COACH_MODES];
+const SESSION_COACH_MODES: readonly SessionCoachMode[] = ["self_explain", "rephrase", "word_help", ...SCHOOL_COACH_MODES];
 
 export function isSessionCoachMode(value: unknown): value is SessionCoachMode {
   return typeof value === "string" && (SESSION_COACH_MODES as readonly string[]).includes(value);
 }
 
 /**
- * What a student may type for one of the six China turns. The limit of each
+ * What a student may type for one of the six subject turns. The limit of each
  * is checked here, before anything is stored or sent, and the student is told
  * in Chinese what to type.
  */
-function checkChinaCoachText(mode: CnCoachMode, rawText: string): string {
+function checkSchoolCoachText(mode: SchoolCoachMode, rawText: string): string {
   const text = rawText.trim();
   const length = Array.from(text).length;
   const invalid = (message: string) => new AiFeatureError("invalid", message);
   switch (mode) {
-    case "cn_coach_poetry":
+    case "coach_poetry":
       if (length === 0 || length > 80) throw invalid("请输入一句诗，不超过 80 个字。");
       return text;
-    case "cn_coach_essay":
+    case "coach_essay":
       if (length === 0 || length > 600) throw invalid("请粘贴一段自己写的作文，不超过 600 个字。");
       return text;
-    case "cn_coach_wrong_answer":
+    case "coach_wrong_answer":
       if (length === 0 || length > 300) throw invalid("请写下错题和你当时的做法，不超过 300 个字。");
       return text;
-    case "cn_coach_speaking":
+    case "coach_speaking":
       if (length === 0 || length > 200) throw invalid("请用英文写一两句话，不超过 200 个字符。");
       if (!/[A-Za-z]/.test(text)) throw invalid("请用英文写一两句话，里面要有英文字母。");
       return text;
-    case "cn_coach_hanzi":
+    case "coach_hanzi":
       if (!/^[\u4e00-\u9fa5]$/u.test(text)) throw invalid("请只输入一个汉字。");
       return text;
-    case "cn_coach_review_plan":
+    case "coach_review_plan":
       if (length === 0 || length > 100) throw invalid("请写下考试科目和剩余天数，不超过 100 个字。");
       return text;
   }
@@ -74,7 +74,7 @@ function checkChinaCoachText(mode: CnCoachMode, rawText: string): string {
 
 /**
  * A coaching turn in a study session: explain your thinking, say it another
- * way, word help, or one of the six China turns. It runs through the study
+ * way, word help, or one of the six subject turns. It runs through the study
  * partner's own pipeline, so the safety check, the answer check, the
  * transcript and the audit row are the same as on any other turn.
  */
@@ -87,8 +87,8 @@ export async function coachInSession(
   if (student.role !== "student") {
     throw new AiFeatureError("forbidden", "Only a student can ask the study partner.");
   }
-  const text = isCnCoachMode(mode) ? checkChinaCoachText(mode, rawText) : rawText;
-  // The pipeline handles the six China turns the way it handles any turn that is not a restatement.
+  const text = isSchoolCoachMode(mode) ? checkSchoolCoachText(mode, rawText) : rawText;
+  // The pipeline handles the six subject turns the way it handles any turn that is not a restatement.
   await handleCoachTurn(sessionId, student, mode, text);
   return getSessionView(sessionId)!;
 }

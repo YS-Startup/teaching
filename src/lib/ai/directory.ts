@@ -6,19 +6,19 @@ import * as leader from "./features/leader";
 import * as parent from "./features/parent";
 import * as planning from "./features/planning";
 import * as student from "./features/student";
-import * as cnPrep from "./features/cn/prep";
-import * as cnHomework from "./features/cn/homework";
-import * as cnChinese from "./features/cn/chinese";
-import * as cnStem from "./features/cn/stem";
-import * as cnEnglish from "./features/cn/english";
-import * as cnExam from "./features/cn/exam";
-import * as cnResearch from "./features/cn/research";
-import * as cnHomeroom from "./features/cn/homeroom";
-import * as cnFamily from "./features/cn/family";
-import * as cnParent from "./features/cn/parent";
-import * as cnCompliance from "./features/cn/compliance";
-import * as cnWellbeing from "./features/cn/wellbeing";
-import * as cnRegion from "./features/cn/region";
+import * as toolsPrep from "./features/prep";
+import * as toolsHomework from "./features/homework";
+import * as toolsChinese from "./features/chinese";
+import * as toolsStem from "./features/stem";
+import * as toolsEnglish from "./features/english";
+import * as toolsExam from "./features/exam";
+import * as toolsResearch from "./features/research";
+import * as toolsHomeroom from "./features/homeroom";
+import * as toolsHomeSchool from "./features/home-school";
+import * as toolsFamilyEducation from "./features/family-education";
+import * as toolsCompliance from "./features/compliance";
+import * as toolsWellbeing from "./features/wellbeing";
+import * as toolsRegion from "./features/region";
 
 /**
  * Who each AI feature is for. The AI features page lists them by role, and
@@ -34,12 +34,12 @@ export const COACH_FEATURES = [
   "word_help",
   "session_reflection",
   "stuck_starter",
-  "cn_coach_poetry",
-  "cn_coach_essay",
-  "cn_coach_wrong_answer",
-  "cn_coach_speaking",
-  "cn_coach_hanzi",
-  "cn_coach_review_plan",
+  "coach_poetry",
+  "coach_essay",
+  "coach_wrong_answer",
+  "coach_speaking",
+  "coach_hanzi",
+  "coach_review_plan",
 ] as const;
 
 export interface DirectoryEntry {
@@ -83,25 +83,25 @@ const area = (features: object, roles: Role[]): DirectoryEntry[] =>
   Object.keys(features).map((feature) => ({ feature, roles }));
 
 /**
- * The China features, by area. A teacher area holds the tools of one part of
+ * The tools of the hundred, by area. A teacher area holds the tools of one part of
  * a teacher's work; the leader areas hold the tools of a leader's.
  */
-const CN_TEACHER: DirectoryEntry[] = [
-  ...area(cnPrep, ["teacher"]),
-  ...area(cnHomework, ["teacher"]),
-  ...area(cnChinese, ["teacher"]),
-  ...area(cnStem, ["teacher"]),
-  ...area(cnEnglish, ["teacher"]),
-  ...area(cnExam, ["teacher"]),
-  ...area(cnResearch, ["teacher"]),
-  ...area(cnHomeroom, ["teacher"]),
-  ...area(cnFamily, ["teacher"]),
+const TOOLS_TEACHER: DirectoryEntry[] = [
+  ...area(toolsPrep, ["teacher"]),
+  ...area(toolsHomework, ["teacher"]),
+  ...area(toolsChinese, ["teacher"]),
+  ...area(toolsStem, ["teacher"]),
+  ...area(toolsEnglish, ["teacher"]),
+  ...area(toolsExam, ["teacher"]),
+  ...area(toolsResearch, ["teacher"]),
+  ...area(toolsHomeroom, ["teacher"]),
+  ...area(toolsHomeSchool, ["teacher"]),
 ];
-const CN_PARENT: DirectoryEntry[] = area(cnParent, ["parent"]);
-const CN_LEADER: DirectoryEntry[] = [
-  ...area(cnCompliance, ["leader"]),
-  ...area(cnWellbeing, ["leader"]),
-  ...area(cnRegion, ["leader"]),
+const TOOLS_FAMILY_EDUCATION: DirectoryEntry[] = area(toolsFamilyEducation, ["parent"]);
+const TOOLS_LEADER: DirectoryEntry[] = [
+  ...area(toolsCompliance, ["leader"]),
+  ...area(toolsWellbeing, ["leader"]),
+  ...area(toolsRegion, ["leader"]),
 ];
 
 /** A feature that runs on a built-in tool rather than a tool of its own. */
@@ -121,9 +121,9 @@ export const FEATURE_DIRECTORY: DirectoryEntry[] = [
   ...FAMILY,
   ...PARENT,
   ...LEADER,
-  ...CN_TEACHER,
-  ...CN_PARENT,
-  ...CN_LEADER,
+  ...TOOLS_TEACHER,
+  ...TOOLS_FAMILY_EDUCATION,
+  ...TOOLS_LEADER,
   ...COACH,
   ...ON_BUILT_IN,
 ].map((entry) => ({ feature: entry.feature, roles: [...new Set([...entry.roles, ...(EXTRA_ROLES[entry.feature] ?? [])])] }));
@@ -134,3 +134,33 @@ export const AUDIT_FEATURES: string[] = [
   "policy",
   "draft_rating",
 ];
+
+/**
+ * The names some features were first registered under. The tools of the
+ * hundred lost their `cn_` prefix, and three were given a fuller name, when
+ * they became part of one product. The audit log keeps the name a row was
+ * written with, so a row is read under the name its feature has now.
+ */
+const EARLIER_NAMES: Record<string, string> = {
+  cn_pipia: "privacy_impact_assessment",
+  cn_zzpj_comment: "holistic_comment",
+  cn_migrant_report: "mobile_students_report",
+};
+
+const KNOWN_FEATURES = new Set<string>(AUDIT_FEATURES);
+
+/** The name a feature has now, for a row written under an earlier name. A name nothing is registered under is returned as it is. */
+export function currentFeatureName(feature: string): string {
+  if (Object.hasOwn(EARLIER_NAMES, feature)) return EARLIER_NAMES[feature];
+  if (feature.startsWith("cn_")) {
+    const plain = feature.slice(3);
+    if (KNOWN_FEATURES.has(plain)) return plain;
+  }
+  return feature;
+}
+
+/** Every name a feature has been written to the audit log under: the one it has now, and any earlier one. */
+export function storedFeatureNames(feature: string): string[] {
+  const earlier = Object.keys(EARLIER_NAMES).filter((name) => EARLIER_NAMES[name] === feature);
+  return [feature, `cn_${feature}`, ...earlier];
+}

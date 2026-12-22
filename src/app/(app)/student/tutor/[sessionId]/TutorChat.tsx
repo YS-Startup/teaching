@@ -6,14 +6,14 @@ import { Button, ButtonLink, inputClasses } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Transcript } from "@/components/tutor/Transcript";
-import type { CnCoachMode } from "@/lib/ai/guardrails";
+import type { SchoolCoachMode } from "@/lib/ai/guardrails";
 import type { DictKey } from "@/lib/i18n/translate";
 import type { SessionView } from "@/lib/services/tutor";
 
 const POLL_MS = 15_000;
 
 /** The coaching turns a student can ask for while a session is open that need a box to type in. */
-type CoachPanel = "self_explain" | "word_help" | CnCoachMode;
+type CoachPanel = "self_explain" | "word_help" | SchoolCoachMode;
 
 /**
  * The coaching turns, in the order the buttons appear. Each one but "say it
@@ -30,14 +30,14 @@ const COACH_TURNS: CoachTurn[] = [
   { mode: "self_explain", button: "coach.selfExplain", label: "coach.selfExplainLabel", maxLength: 1000, rows: 2 },
   { mode: "rephrase", button: "coach.rephrase" },
   { mode: "word_help", button: "coach.wordHelp", label: "coach.wordHelpLabel", maxLength: 1000, rows: 2 },
-  { mode: "cn_coach_poetry", button: "coach.cnCoachPoetry", label: "coach.cnCoachPoetryLabel", maxLength: 80, rows: 2 },
-  { mode: "cn_coach_essay", button: "coach.cnCoachEssay", label: "coach.cnCoachEssayLabel", maxLength: 600, rows: 6 },
-  { mode: "cn_coach_wrong_answer", button: "coach.cnCoachWrongAnswer", label: "coach.cnCoachWrongAnswerLabel", maxLength: 300, rows: 3 },
-  { mode: "cn_coach_speaking", button: "coach.cnCoachSpeaking", label: "coach.cnCoachSpeakingLabel", maxLength: 200, rows: 2 },
+  { mode: "coach_poetry", button: "coach.coachPoetry", label: "coach.coachPoetryLabel", maxLength: 80, rows: 2 },
+  { mode: "coach_essay", button: "coach.coachEssay", label: "coach.coachEssayLabel", maxLength: 600, rows: 6 },
+  { mode: "coach_wrong_answer", button: "coach.coachWrongAnswer", label: "coach.coachWrongAnswerLabel", maxLength: 300, rows: 3 },
+  { mode: "coach_speaking", button: "coach.coachSpeaking", label: "coach.coachSpeakingLabel", maxLength: 200, rows: 2 },
   // A few characters, not one: the limit that matters is that it is one Chinese character, and the
   // student is told so if more is typed.
-  { mode: "cn_coach_hanzi", button: "coach.cnCoachHanzi", label: "coach.cnCoachHanziLabel", maxLength: 10, rows: 1 },
-  { mode: "cn_coach_review_plan", button: "coach.cnCoachReviewPlan", label: "coach.cnCoachReviewPlanLabel", maxLength: 100, rows: 2 },
+  { mode: "coach_hanzi", button: "coach.coachHanzi", label: "coach.coachHanziLabel", maxLength: 10, rows: 1 },
+  { mode: "coach_review_plan", button: "coach.coachReviewPlan", label: "coach.coachReviewPlanLabel", maxLength: 100, rows: 2 },
 ];
 
 /**

@@ -13,19 +13,19 @@ import * as leader from "./leader";
 import * as parent from "./parent";
 import * as planning from "./planning";
 import * as student from "./student";
-import * as cnPrep from "./cn/prep";
-import * as cnHomework from "./cn/homework";
-import * as cnChinese from "./cn/chinese";
-import * as cnStem from "./cn/stem";
-import * as cnEnglish from "./cn/english";
-import * as cnExam from "./cn/exam";
-import * as cnResearch from "./cn/research";
-import * as cnHomeroom from "./cn/homeroom";
-import * as cnFamily from "./cn/family";
-import * as cnParent from "./cn/parent";
-import * as cnCompliance from "./cn/compliance";
-import * as cnWellbeing from "./cn/wellbeing";
-import * as cnRegion from "./cn/region";
+import * as toolsPrep from "./prep";
+import * as toolsHomework from "./homework";
+import * as toolsChinese from "./chinese";
+import * as toolsStem from "./stem";
+import * as toolsEnglish from "./english";
+import * as toolsExam from "./exam";
+import * as toolsResearch from "./research";
+import * as toolsHomeroom from "./homeroom";
+import * as toolsHomeSchool from "./home-school";
+import * as toolsFamilyEducation from "./family-education";
+import * as toolsCompliance from "./compliance";
+import * as toolsWellbeing from "./wellbeing";
+import * as toolsRegion from "./region";
 
 /**
  * Every AI feature a provider can run as a tool. Each area barrel lists the
@@ -53,19 +53,19 @@ export const FEATURES = {
   ...family,
   ...parent,
   ...leader,
-  ...cnPrep,
-  ...cnHomework,
-  ...cnChinese,
-  ...cnStem,
-  ...cnEnglish,
-  ...cnExam,
-  ...cnResearch,
-  ...cnHomeroom,
-  ...cnFamily,
-  ...cnParent,
-  ...cnCompliance,
-  ...cnWellbeing,
-  ...cnRegion,
+  ...toolsPrep,
+  ...toolsHomework,
+  ...toolsChinese,
+  ...toolsStem,
+  ...toolsEnglish,
+  ...toolsExam,
+  ...toolsResearch,
+  ...toolsHomeroom,
+  ...toolsHomeSchool,
+  ...toolsFamilyEducation,
+  ...toolsCompliance,
+  ...toolsWellbeing,
+  ...toolsRegion,
 };
 
 export type FeatureToolName = keyof typeof FEATURES;
@@ -75,3 +75,20 @@ export type FeatureInput<K extends FeatureToolName> = Parameters<(typeof FEATURE
 
 /** What a feature returns. */
 export type FeatureOutput<K extends FeatureToolName> = ReturnType<(typeof FEATURES)[K]["demo"]>;
+
+/** The names of the tools of the hundred, by area. A studio descriptor must describe each one. */
+export const TOOL_FEATURE_NAMES: string[] = [
+  ...Object.keys(toolsPrep),
+  ...Object.keys(toolsHomework),
+  ...Object.keys(toolsChinese),
+  ...Object.keys(toolsStem),
+  ...Object.keys(toolsEnglish),
+  ...Object.keys(toolsExam),
+  ...Object.keys(toolsResearch),
+  ...Object.keys(toolsHomeroom),
+  ...Object.keys(toolsHomeSchool),
+  ...Object.keys(toolsFamilyEducation),
+  ...Object.keys(toolsCompliance),
+  ...Object.keys(toolsWellbeing),
+  ...Object.keys(toolsRegion),
+];

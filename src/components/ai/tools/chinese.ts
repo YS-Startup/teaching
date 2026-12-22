@@ -1,0 +1,351 @@
+import type { StudioTool } from "./types";
+
+const topic = { name: "topic", labelKey: "tools.input.topic", kind: "text", required: true, maxLength: 200 } as const;
+const notes = { name: "notes", labelKey: "tools.input.notes", kind: "textarea", maxLength: 1000, rows: 2, hintKey: "tools.studio.notesHint" } as const;
+/** The pasted text a tool works on, under the label that says what to paste. */
+const pasted = (
+  labelKey:
+    | "ai.poetry_teaching.input.text"
+    | "ai.classical_text.input.text"
+    | "ai.essay_feedback.input.text"
+    | "ai.hanzi_teaching.input.text",
+) =>
+  ({
+    name: "text",
+    labelKey,
+    kind: "textarea",
+    required: true,
+    maxLength: 6000,
+    rows: 6,
+    hintKey: "tools.input.textHint",
+  }) as const;
+
+/** The Chinese-language tools. */
+export const CHINESE_TOOLS: StudioTool[] = [
+  {
+    id: "poetry-teaching",
+    feature: "poetry_teaching",
+    titleKey: "ai.poetry_teaching.title",
+    introKey: "ai.poetry_teaching.intro",
+    buttonKey: "ai.poetry_teaching.button",
+    noteKey: "ai.poetry_teaching.note",
+    endpoint: "/api/teacher/ai/poetry-teaching",
+    scope: "class",
+    inputs: [pasted("ai.poetry_teaching.input.text"), notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      { key: "reading", labelKey: "ai.poetry_teaching.reading", kind: "list" },
+      {
+        key: "images",
+        labelKey: "ai.poetry_teaching.images",
+        kind: "records",
+        fields: [
+          { key: "image", labelKey: "ai.poetry_teaching.images" },
+          { key: "meaning", labelKey: "ai.poetry_teaching.meaning" },
+        ],
+      },
+      { key: "emotion", labelKey: "ai.poetry_teaching.emotion", kind: "text" },
+      {
+        key: "glosses",
+        labelKey: "ai.poetry_teaching.glosses",
+        kind: "records",
+        fields: [
+          { key: "word", labelKey: "ai.poetry_teaching.glosses" },
+          { key: "gloss", labelKey: "ai.poetry_teaching.gloss" },
+        ],
+      },
+      { key: "background", labelKey: "ai.poetry_teaching.background", kind: "text" },
+      { key: "questions", labelKey: "ai.poetry_teaching.questions", kind: "list" },
+      { key: "recitation", labelKey: "ai.poetry_teaching.recitation", kind: "list" },
+      { key: "checkNote", labelKey: "ai.poetry_teaching.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "classical-text",
+    feature: "classical_text",
+    titleKey: "ai.classical_text.title",
+    introKey: "ai.classical_text.intro",
+    buttonKey: "ai.classical_text.button",
+    noteKey: "ai.classical_text.note",
+    endpoint: "/api/teacher/ai/classical-text",
+    scope: "class",
+    inputs: [pasted("ai.classical_text.input.text"), notes],
+    sections: [
+      {
+        key: "words",
+        labelKey: "ai.classical_text.words",
+        kind: "records",
+        fields: [
+          { key: "word", labelKey: "ai.classical_text.words" },
+          { key: "meaning", labelKey: "ai.classical_text.meaning" },
+        ],
+      },
+      {
+        key: "particles",
+        labelKey: "ai.classical_text.particles",
+        kind: "records",
+        fields: [
+          { key: "word", labelKey: "ai.classical_text.particles" },
+          { key: "usage", labelKey: "ai.classical_text.usage" },
+          { key: "example", labelKey: "ai.classical_text.example" },
+        ],
+      },
+      {
+        key: "translations",
+        labelKey: "ai.classical_text.translations",
+        kind: "records",
+        fields: [
+          { key: "sentence", labelKey: "ai.classical_text.translations" },
+          { key: "translation", labelKey: "ai.classical_text.translation" },
+        ],
+      },
+      { key: "punctuation", labelKey: "ai.classical_text.punctuation", kind: "list" },
+      { key: "gist", labelKey: "ai.classical_text.gist", kind: "text" },
+      { key: "questions", labelKey: "ai.classical_text.questions", kind: "list" },
+      { key: "checkNote", labelKey: "ai.classical_text.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "essay-rubric",
+    feature: "essay_rubric",
+    titleKey: "ai.essay_rubric.title",
+    introKey: "ai.essay_rubric.intro",
+    buttonKey: "ai.essay_rubric.button",
+    noteKey: "ai.essay_rubric.note",
+    endpoint: "/api/teacher/ai/essay-rubric",
+    scope: "class",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      {
+        key: "dimensions",
+        labelKey: "ai.essay_rubric.dimensions",
+        kind: "records",
+        fields: [
+          { key: "dimension", labelKey: "ai.essay_rubric.dimensions" },
+          { key: "weight", labelKey: "ai.essay_rubric.weight" },
+          { key: "excellent", labelKey: "ai.essay_rubric.excellent" },
+          { key: "pass", labelKey: "ai.essay_rubric.pass" },
+          { key: "developing", labelKey: "ai.essay_rubric.developing" },
+        ],
+      },
+      { key: "scoring", labelKey: "ai.essay_rubric.scoring", kind: "text" },
+      { key: "checkNote", labelKey: "ai.essay_rubric.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "essay-feedback",
+    feature: "essay_feedback",
+    titleKey: "ai.essay_feedback.title",
+    introKey: "ai.essay_feedback.intro",
+    buttonKey: "ai.essay_feedback.button",
+    noteKey: "ai.essay_feedback.note",
+    endpoint: "/api/teacher/ai/essay-feedback",
+    scope: "class",
+    inputs: [
+      pasted("ai.essay_feedback.input.text"),
+      {
+        name: "notes",
+        labelKey: "ai.essay_feedback.input.notes",
+        kind: "textarea",
+        maxLength: 1000,
+        rows: 2,
+        hintKey: "tools.studio.notesHint",
+      },
+    ],
+    sections: [
+      { key: "strengths", labelKey: "ai.essay_feedback.strengths", kind: "list" },
+      {
+        key: "comments",
+        labelKey: "ai.essay_feedback.comments",
+        kind: "records",
+        fields: [
+          { key: "excerpt", labelKey: "ai.essay_feedback.comments" },
+          { key: "comment", labelKey: "ai.essay_feedback.comment" },
+        ],
+      },
+      { key: "summary", labelKey: "ai.essay_feedback.summary", kind: "text" },
+      {
+        key: "revisions",
+        labelKey: "ai.essay_feedback.revisions",
+        kind: "records",
+        fields: [
+          { key: "aspect", labelKey: "ai.essay_feedback.revisions" },
+          { key: "suggestion", labelKey: "ai.essay_feedback.suggestion" },
+        ],
+      },
+      {
+        key: "sentences",
+        labelKey: "ai.essay_feedback.sentences",
+        kind: "records",
+        fields: [
+          { key: "sentence", labelKey: "ai.essay_feedback.sentences" },
+          { key: "problem", labelKey: "ai.essay_feedback.problem" },
+          { key: "fix", labelKey: "ai.essay_feedback.fix" },
+        ],
+      },
+      { key: "checkNote", labelKey: "ai.essay_feedback.checkNote", kind: "text" },
+    ],
+    facts: [
+      { key: "paragraphs", labelKey: "ai.essay_feedback.fact.paragraphs" },
+      { key: "sentences", labelKey: "ai.essay_feedback.fact.sentences" },
+      { key: "characters", labelKey: "ai.essay_feedback.fact.characters" },
+      { key: "longSentences", labelKey: "ai.essay_feedback.fact.longSentences" },
+    ],
+  },
+  {
+    id: "essay-prompt",
+    feature: "essay_prompt",
+    titleKey: "ai.essay_prompt.title",
+    introKey: "ai.essay_prompt.intro",
+    buttonKey: "ai.essay_prompt.button",
+    noteKey: "ai.essay_prompt.note",
+    endpoint: "/api/teacher/ai/essay-prompt",
+    scope: "class",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      { key: "material", labelKey: "ai.essay_prompt.material", kind: "text" },
+      { key: "requirements", labelKey: "ai.essay_prompt.requirements", kind: "list" },
+      { key: "angles", labelKey: "ai.essay_prompt.angles", kind: "list" },
+      { key: "scoringFocus", labelKey: "ai.essay_prompt.scoringFocus", kind: "list" },
+      { key: "checkNote", labelKey: "ai.essay_prompt.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "hanzi-teaching",
+    feature: "hanzi_teaching",
+    titleKey: "ai.hanzi_teaching.title",
+    introKey: "ai.hanzi_teaching.intro",
+    buttonKey: "ai.hanzi_teaching.button",
+    noteKey: "ai.hanzi_teaching.note",
+    endpoint: "/api/teacher/ai/hanzi-teaching",
+    scope: "class",
+    inputs: [pasted("ai.hanzi_teaching.input.text"), notes],
+    sections: [
+      {
+        key: "characters",
+        labelKey: "ai.hanzi_teaching.characters",
+        kind: "records",
+        fields: [
+          { key: "character", labelKey: "ai.hanzi_teaching.characters" },
+          { key: "pinyin", labelKey: "ai.hanzi_teaching.pinyin" },
+          { key: "radical", labelKey: "ai.hanzi_teaching.radical" },
+          { key: "structure", labelKey: "ai.hanzi_teaching.structure" },
+          { key: "pitfall", labelKey: "ai.hanzi_teaching.pitfall" },
+          { key: "tips", labelKey: "ai.hanzi_teaching.tips" },
+          { key: "words", labelKey: "ai.hanzi_teaching.words" },
+        ],
+      },
+      { key: "dictation", labelKey: "ai.hanzi_teaching.dictation", kind: "list" },
+      { key: "practice", labelKey: "ai.hanzi_teaching.practice", kind: "list" },
+      { key: "checkNote", labelKey: "ai.hanzi_teaching.checkNote", kind: "text" },
+    ],
+    facts: [
+      { key: "characters", labelKey: "ai.hanzi_teaching.fact.characters" },
+      { key: "workedOn", labelKey: "ai.hanzi_teaching.fact.workedOn" },
+    ],
+  },
+  {
+    id: "words-review",
+    feature: "words_review",
+    titleKey: "ai.words_review.title",
+    introKey: "ai.words_review.intro",
+    buttonKey: "ai.words_review.button",
+    noteKey: "ai.words_review.note",
+    endpoint: "/api/teacher/ai/words-review",
+    scope: "class",
+    inputs: [topic, notes],
+    sections: [
+      {
+        key: "polyphonic",
+        labelKey: "ai.words_review.polyphonic",
+        kind: "records",
+        fields: [
+          { key: "character", labelKey: "ai.words_review.polyphonic" },
+          { key: "readings", labelKey: "ai.words_review.readings" },
+          { key: "example", labelKey: "ai.words_review.example" },
+        ],
+      },
+      {
+        key: "synonyms",
+        labelKey: "ai.words_review.synonyms",
+        kind: "records",
+        fields: [
+          { key: "word", labelKey: "ai.words_review.synonyms" },
+          { key: "synonyms", labelKey: "ai.words_review.nearSynonyms" },
+          { key: "antonyms", labelKey: "ai.words_review.antonyms" },
+        ],
+      },
+      { key: "collocations", labelKey: "ai.words_review.collocations", kind: "list" },
+      {
+        key: "sentences",
+        labelKey: "ai.words_review.sentences",
+        kind: "records",
+        fields: [
+          { key: "word", labelKey: "ai.words_review.sentences" },
+          { key: "sentence", labelKey: "ai.words_review.sentence" },
+        ],
+      },
+      { key: "pitfalls", labelKey: "ai.words_review.pitfalls", kind: "list" },
+      { key: "checkNote", labelKey: "ai.words_review.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "whole-book",
+    feature: "whole_book",
+    titleKey: "ai.whole_book.title",
+    introKey: "ai.whole_book.intro",
+    buttonKey: "ai.whole_book.button",
+    noteKey: "ai.whole_book.note",
+    endpoint: "/api/teacher/ai/whole-book",
+    scope: "class",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      { key: "guideQuestions", labelKey: "ai.whole_book.guideQuestions", kind: "list" },
+      {
+        key: "plan",
+        labelKey: "ai.whole_book.plan",
+        kind: "records",
+        fields: [
+          { key: "stage", labelKey: "ai.whole_book.plan" },
+          { key: "chapters", labelKey: "ai.whole_book.chapters" },
+          { key: "task", labelKey: "ai.whole_book.task" },
+        ],
+      },
+      { key: "notes", labelKey: "ai.whole_book.notes", kind: "list" },
+      { key: "activities", labelKey: "ai.whole_book.activities", kind: "list" },
+      { key: "assessment", labelKey: "ai.whole_book.assessment", kind: "text" },
+      { key: "checkNote", labelKey: "ai.whole_book.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "oral-communication",
+    feature: "oral_communication",
+    titleKey: "ai.oral_communication.title",
+    introKey: "ai.oral_communication.intro",
+    buttonKey: "ai.oral_communication.button",
+    noteKey: "ai.oral_communication.note",
+    endpoint: "/api/teacher/ai/oral-communication",
+    scope: "class",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "tools.input.title", kind: "text" },
+      { key: "situation", labelKey: "ai.oral_communication.situation", kind: "text" },
+      { key: "topics", labelKey: "ai.oral_communication.topics", kind: "list" },
+      { key: "requirements", labelKey: "ai.oral_communication.requirements", kind: "list" },
+      {
+        key: "rubric",
+        labelKey: "ai.oral_communication.rubric",
+        kind: "records",
+        fields: [
+          { key: "dimension", labelKey: "ai.oral_communication.rubric" },
+          { key: "lookFor", labelKey: "ai.oral_communication.lookFor" },
+        ],
+      },
+      { key: "steps", labelKey: "ai.oral_communication.steps", kind: "list" },
+      { key: "checkNote", labelKey: "ai.oral_communication.checkNote", kind: "text" },
+    ],
+  },
+];
