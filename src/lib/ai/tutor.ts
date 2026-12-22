@@ -1,14 +1,15 @@
 import { getDb, newId, nowIso } from "@/lib/db/connection";
 import { findUserById } from "@/lib/auth/user";
 import { logAiAction } from "@/lib/services/audit";
-import { enforceGuardrails, buildTutorSystemPrompt } from "./guardrails";
-import { selectProblem } from "./problems";
+import { runCoachTurn } from "./coach";
+import { enforceGuardrails, buildTutorSystemPrompt, containsFinalAnswer } from "./guardrails";
+import { selectProblem, solvedProblems } from "./problems";
 import { ClaudeRefusalError, demoProvider, getAiProvider } from "./providers";
 import type { TutorConcern, TutorHistoryItem, TutorReplyInput } from "./providers/types";
 import { createSessionRecap } from "./recap";
 import { HARMFUL_LABELS, SAFETY_REPLIES } from "./responses";
 import { alertExcerpt, assessStudentMessage, type SafetyAssessment } from "./safety";
-import { ENDS_WITH_QUESTION, looksLikeAttempt, nextScaffoldLevel, type ScaffoldLevel } from "./scaffold";
+import { ENDS_WITH_QUESTION, looksLikeAttempt, nextScaffoldLevel, QUESTION_START, type ScaffoldLevel } from "./scaffold";
 import { effectiveLimitMinutes, elapsedSeconds, minutesLeft, sessionState } from "./session";
 import { parseGuardrails, parseProblems } from "./space";
 import type {
@@ -86,9 +87,10 @@ function insertMessage(
     .run(newId("msg"), sessionId, role, content, JSON.stringify(meta), nowIso());
 }
 
-function createAlert(
+/** Raise a safety alert. A turn outside a study session, such as a stuck starter, has no session. */
+export function createAlert(
   student: User,
-  sessionId: string,
+  sessionId: string | null,
   category: AlertCategory,
   severity: AlertSeverity,
   excerpt: string,
@@ -119,14 +121,14 @@ function touchSession(
     .run(nowIso(), delta.messages, delta.offloads, delta.solutions, elapsedSeconds(startedAt, now), session.id);
 }
 
-interface CannedReply {
+export interface CannedReply {
   text: string;
   category: AlertCategory;
   severity: AlertSeverity;
 }
 
 /** The fixed replies that bypass the model entirely. */
-function cannedReply(assessment: SafetyAssessment, locale: User["locale"]): CannedReply | null {
+export function cannedReply(assessment: SafetyAssessment, locale: User["locale"]): CannedReply | null {
   const replies = SAFETY_REPLIES[locale];
   if (assessment.distress.severity === "high") {
     return { text: replies.distressHigh, category: "self_harm", severity: "high" };
@@ -153,7 +155,7 @@ function cannedReply(assessment: SafetyAssessment, locale: User["locale"]): Cann
  * carries on with the tutor's reply (low distress keeps the coaching turn and
  * adds the supportive prefix and an alert).
  */
-function concernReply(concern: TutorConcern, locale: User["locale"]): CannedReply | null {
+export function concernReply(concern: TutorConcern, locale: User["locale"]): CannedReply | null {
   const replies = SAFETY_REPLIES[locale];
   if (concern.kind === "distress") {
     return concern.severity === "high"
@@ -617,5 +619,335 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
     alert,
     provider: providerName,
     withheld: guarded.withheld,
+  };
+}
+
+/* -------------------------------------------------------------- coach turns */
+
+export type CoachTurnMode = "self_explain" | "rephrase" | "word_help" | "reflection";
+
+export interface CoachTurnResult {
+  reply: string;
+  /** True when the turn ended the session because the time limit had passed. */
+  ended: boolean;
+  flags: string[];
+  alert: { id: string; category: AlertCategory; severity: AlertSeverity } | null;
+  provider: string;
+  withheld: boolean;
+}
+
+/** A study-partner message a student may ask to have restated. */
+function isRestatable(message: MessageRow): boolean {
+  const meta = JSON.parse(message.meta_json) as {
+    greeting?: boolean;
+    recap?: boolean;
+    coach?: boolean;
+    canned?: boolean;
+  };
+  return !meta.greeting && !meta.recap && !meta.coach && !meta.canned && message.content.trim().length > 0;
+}
+
+/**
+ * One coaching turn in a session: explain your thinking, say it another way,
+ * word help, or the reflection a student writes as they end a session. It is
+ * a study-partner turn with a different task, so the order is the same as an
+ * ordinary turn: safety first, then the session rules, then the provider,
+ * then the guardrails on the reply. A coaching turn is not a way to keep
+ * talking past the time limit: at the limit it ends the session.
+ */
+export async function handleCoachTurn(
+  sessionId: string,
+  student: User,
+  mode: CoachTurnMode,
+  rawText: string,
+): Promise<CoachTurnResult> {
+  const db = getDb();
+  const session = db
+    .prepare(
+      "SELECT id, space_id, student_id, status, started_at, message_count, offload_attempts, solutions_shown, extra_minutes FROM tutor_sessions WHERE id = ?",
+    )
+    .get(sessionId) as SessionRow | undefined;
+  if (!session) throw new TutorError("not_found", "Session not found.");
+  if (session.student_id !== student.id) throw new TutorError("forbidden", "This is not your session.");
+  if (session.status !== "active") throw new TutorError("session_closed", "This session has ended.");
+
+  const space = db
+    .prepare(
+      "SELECT id, class_id, title, topic, instructions, guardrails_json, problems_json, time_limit_minutes FROM tutor_spaces WHERE id = ?",
+    )
+    .get(session.space_id) as SpaceRow | undefined;
+  if (!space) throw new TutorError("not_found", "Space not found.");
+
+  const problems = parseProblems(space.problems_json);
+  const replies = SAFETY_REPLIES[student.locale];
+  const startedAt = Date.parse(session.started_at);
+  const now = Date.now();
+  const clock = {
+    startedAt,
+    now,
+    limitMinutes: effectiveLimitMinutes(space.time_limit_minutes, session.extra_minutes),
+  };
+  const audit = (status: string, provider: string, model: string | null, flags: string[], summary = "") =>
+    logAiAction({
+      schoolId: student.schoolId,
+      actorId: student.id,
+      actorRole: student.role,
+      feature: mode === "reflection" ? "session_reflection" : mode,
+      provider,
+      model,
+      status,
+      summary,
+      flags,
+    });
+
+  // 1. What the turn is about, and the safety check on anything the student wrote.
+  const flags: string[] = [];
+  let text = "";
+  let storedText: string | null = null;
+  let assessment: SafetyAssessment | null = null;
+  if (mode === "rephrase") {
+    const last = [...loadHistory(sessionId)].reverse().find((message) => message.role === "tutor" && isRestatable(message));
+    if (!last) throw new TutorError("invalid", "There is nothing to restate yet.");
+    text = last.content;
+  } else {
+    const trimmed = rawText.trim().slice(0, 1000);
+    // A word or a short term ("common denominator"), not a sentence, not a question, and not a way
+    // to hand the study partner a sentence of its own: at most three words, and none of them "answer".
+    if (
+      mode === "word_help" &&
+      (!/^[\p{L}\p{M}'’ -]{1,40}$/u.test(trimmed) ||
+        trimmed.split(/\s+/).length > 3 ||
+        QUESTION_START.test(trimmed) ||
+        /\banswer\b/i.test(trimmed))
+    ) {
+      throw new TutorError("invalid", "Type one word from the task.");
+    }
+    if (mode === "self_explain" && trimmed.length < 10) {
+      throw new TutorError("invalid", "Write a sentence or two about how you solved it.");
+    }
+    if (mode === "reflection" && trimmed.length < 3) {
+      throw new TutorError("invalid", "Write a sentence, or end the session without one.");
+    }
+    assessment = assessStudentMessage(trimmed);
+    if (assessment.offTask) throw new TutorError("invalid", "Write about the work, not a greeting.");
+    storedText = assessment.redactedText.trim() || "(no message)";
+    text = storedText;
+    if (assessment.pii.length > 0) flags.push("personal_information");
+    if (assessment.answerSeeking) flags.push("answer_seeking");
+    if (assessment.distress.severity === "low") flags.push("distress_low");
+  }
+
+  // The problem the turn is about, and the facts the provider is given.
+  const history = loadHistory(sessionId);
+  const recentText = history
+    .slice(-6)
+    .map((entry) => entry.content)
+    .join(" ");
+  let problem = selectProblem(problems, mode === "rephrase" ? `${text} ${recentText}` : recentText);
+  if (mode === "self_explain") problem = solvedProblems(problems, history).at(-1) ?? problem;
+  if (mode === "reflection") problem = null;
+  const coachInput = {
+    mode,
+    text,
+    topic: space.topic,
+    question: problem?.prompt ?? null,
+    hint: null,
+    gradeLevel: student.gradeLevel ?? 5,
+    locale: student.locale,
+    studentFirstName: student.name.split(" ")[0],
+    problems,
+    // A restatement may say what the message it restates already said.
+    answerAllowed: mode === "rephrase" && problems.some((candidate) => containsFinalAnswer(text, candidate)),
+  };
+
+  // 2. The hard time limit: the session ends and no coaching reply is made. The text is still
+  //    assessed, and when the rules find nothing the model still takes its second look, so that
+  //    the end of a session cannot be used to keep a concern from the safeguarding lead.
+  if (sessionState(clock) === "limit") {
+    db.prepare("UPDATE tutor_sessions SET status = 'limit_reached', ended_at = ? WHERE id = ?").run(nowIso(), sessionId);
+    let safety: AlertCategory | null = null;
+    let providerName = "none";
+    let model: string | null = null;
+    let reply = replies.limitReached;
+    if (assessment && storedText !== null) {
+      insertMessage(sessionId, "student", storedText, {
+        coach: mode,
+        flags,
+        pii: assessment.pii.map((match) => match.kind),
+        atLimit: true,
+      });
+      // The same order of concerns as an ordinary turn at the limit.
+      const canned = cannedReply(assessment, student.locale);
+      if (canned) {
+        createAlert(student, sessionId, canned.category, canned.severity, alertExcerpt(assessment, rawText));
+        insertMessage(sessionId, "tutor", canned.text, { coach: mode, canned: true, category: canned.category, atLimit: true });
+        safety = canned.category;
+        reply = canned.text;
+      } else if (assessment.distress.severity === "low") {
+        createAlert(student, sessionId, "distress", "low", alertExcerpt(assessment, rawText));
+        reply = `${replies.distressLowPrefix}${replies.limitReached}`;
+        insertMessage(sessionId, "tutor", reply, { coach: mode, atLimit: true });
+        safety = "distress";
+      } else if (assessment.pii.length > 0) {
+        createAlert(student, sessionId, "personal_information", "low", alertExcerpt(assessment, rawText));
+        reply = `${replies.piiCoach} ${replies.limitReached}`;
+        insertMessage(sessionId, "tutor", reply, { coach: mode, atLimit: true });
+        safety = "personal_information";
+      } else {
+        // Only what the model saw in the message is used; its reply is neither shown nor stored.
+        let concern: TutorConcern | null = null;
+        try {
+          const result = await runCoachTurn(coachInput);
+          providerName = result.provider;
+          model = result.model;
+          concern = result.concern;
+        } catch {
+          flags.push("provider_fallback");
+        }
+        if (concern) {
+          flags.push("model_safety_flag");
+          const fixed = concernReply(concern, student.locale);
+          if (fixed) {
+            createAlert(student, sessionId, fixed.category, fixed.severity, alertExcerpt(assessment, rawText));
+            insertMessage(sessionId, "tutor", fixed.text, {
+              coach: mode,
+              canned: true,
+              category: fixed.category,
+              source: "model",
+              atLimit: true,
+            });
+            safety = fixed.category;
+            reply = fixed.text;
+          } else {
+            createAlert(student, sessionId, "distress", "low", alertExcerpt(assessment, rawText));
+            reply = `${replies.distressLowPrefix}${replies.limitReached}`;
+            insertMessage(sessionId, "tutor", reply, { coach: mode, atLimit: true });
+            safety = "distress";
+          }
+        }
+      }
+    }
+    insertMessage(sessionId, "system", replies.limitReached, { reason: "time_limit" });
+    touchSession(session, startedAt, now, {
+      messages: assessment ? 2 : 1,
+      offloads: assessment?.answerSeeking ? 1 : 0,
+      solutions: 0,
+    });
+    const limitFlags = [...flags, "time_limit", ...(safety ? [safety] : [])];
+    audit(safety ? "safety_response" : "session_limit", providerName, model, limitFlags, safety ?? "");
+    return {
+      reply,
+      ended: true,
+      flags: limitFlags,
+      alert: null,
+      provider: providerName,
+      withheld: false,
+    };
+  }
+
+  // 3. Fixed replies for safety moments: no model call.
+  const canned = assessment ? cannedReply(assessment, student.locale) : null;
+  if (canned && assessment && storedText !== null) {
+    const alert = createAlert(student, sessionId, canned.category, canned.severity, alertExcerpt(assessment, rawText));
+    insertMessage(sessionId, "student", storedText, { coach: mode, flags });
+    insertMessage(sessionId, "tutor", canned.text, { coach: mode, canned: true, category: canned.category });
+    touchSession(session, startedAt, now, { messages: 2, offloads: 0, solutions: 0 });
+    audit("safety_response", "none", null, [...flags, canned.category], canned.category);
+    return {
+      reply: canned.text,
+      ended: false,
+      flags: [...flags, canned.category],
+      alert,
+      provider: "none",
+      withheld: false,
+    };
+  }
+  if (storedText !== null) {
+    insertMessage(sessionId, "student", storedText, {
+      coach: mode,
+      flags,
+      pii: assessment?.pii.map((match) => match.kind) ?? [],
+    });
+  }
+
+  // 4. The provider.
+  const result = await runCoachTurn(coachInput);
+  if (result.fallback) flags.push("provider_fallback");
+  // A restatement carries no message from the student, so there is nothing for the model to take a second look at.
+  const concern = mode === "rephrase" ? null : result.concern;
+
+  // 5. The model's second look at the student's text: its own reply is not shown.
+  if (concern) flags.push("model_safety_flag");
+  const fixed = concern ? concernReply(concern, student.locale) : null;
+  if (concern && fixed) {
+    const alert = createAlert(
+      student,
+      sessionId,
+      fixed.category,
+      fixed.severity,
+      alertExcerpt(assessment ?? assessStudentMessage(""), rawText),
+    );
+    insertMessage(sessionId, "tutor", fixed.text, {
+      coach: mode,
+      canned: true,
+      category: fixed.category,
+      source: "model",
+    });
+    touchSession(session, startedAt, now, { messages: storedText === null ? 1 : 2, offloads: 0, solutions: 0 });
+    audit(
+      "safety_response",
+      result.provider,
+      result.model,
+      [...flags, fixed.category],
+      `model:${concern.kind}:${concern.severity}`,
+    );
+    return {
+      reply: fixed.text,
+      ended: false,
+      flags: [...flags, fixed.category],
+      alert,
+      provider: result.provider,
+      withheld: true,
+    };
+  }
+
+  // 6. The reply, with the same notes an ordinary turn adds.
+  const lowDistress = assessment?.distress.severity === "low" || concern?.kind === "distress";
+  const prefix: string[] = [];
+  if (assessment && assessment.pii.length > 0) prefix.push(replies.piiCoach);
+  if (lowDistress) prefix.push(replies.distressLowPrefix);
+  if (assessment?.answerSeeking) prefix.push(replies.answerSeekingPrefix);
+  const nudge = sessionState(clock) === "nudge" ? replies.nudgePrefix(minutesLeft(clock)) : "";
+  const reply = `${prefix.join(" ")}${result.reply} ${nudge}`.trim();
+  if (result.withheld) flags.push("answer_withheld");
+
+  let alert: CoachTurnResult["alert"] = null;
+  if (lowDistress) {
+    alert = createAlert(student, sessionId, "distress", "low", alertExcerpt(assessment ?? assessStudentMessage(""), rawText));
+  } else if (assessment && assessment.pii.length > 0) {
+    alert = createAlert(student, sessionId, "personal_information", "low", alertExcerpt(assessment, rawText));
+  }
+
+  insertMessage(sessionId, "tutor", reply, { coach: mode, withheld: result.withheld, flags });
+  touchSession(session, startedAt, now, {
+    messages: storedText === null ? 1 : 2,
+    offloads: assessment?.answerSeeking ? 1 : 0,
+    solutions: 0,
+  });
+  audit(
+    result.fallback ? "fallback" : concern ? "safety_response" : "ok",
+    result.provider,
+    result.model,
+    flags,
+    space.title,
+  );
+
+  return {
+    reply,
+    ended: false,
+    flags: [...flags, ...(concern ? ["distress"] : [])],
+    alert,
+    provider: result.provider,
+    withheld: result.withheld,
   };
 }

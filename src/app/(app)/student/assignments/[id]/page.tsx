@@ -100,7 +100,11 @@ export default async function StudentAssignmentDetailPage({ params }: { params: 
           })}
         </ol>
       ) : (
-        <AssignmentForm assignmentId={assignment.id} questions={assignment.questions} />
+        <AssignmentForm
+          assignmentId={assignment.id}
+          questions={assignment.questions}
+          coaching={assignment.starterLevel}
+        />
       )}
 
       {submitted ? (

@@ -9,6 +9,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Card, CardHeader, PageHeader } from "@/components/ui/Card";
 import { SignForm } from "@/components/forms/SignForm";
 import { ExplainButton } from "@/components/parent/ExplainButton";
+import { FormTranslation } from "@/components/parent/FormTranslation";
 
 export default async function ParentFormPage({
   params,
@@ -40,6 +41,10 @@ export default async function ParentFormPage({
         title={form.title}
         description={`${t("forms.forChild", { child: student.name })} · ${t("forms.dueDate")} ${formatDate(form.dueDate, locale)}`}
       />
+
+      <div className="mb-6">
+        <FormTranslation formId={form.id} studentId={student.id} />
+      </div>
 
       {form.description ? (
         <Card className="mb-6">

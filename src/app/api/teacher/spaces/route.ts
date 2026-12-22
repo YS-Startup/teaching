@@ -24,6 +24,7 @@ export async function POST(request: Request): Promise<Response> {
     guardrails?: unknown;
     timeLimitMinutes?: unknown;
     active?: unknown;
+    problems?: unknown;
   }>(request);
   if (typeof body.classId !== "string" || !body.classId) {
     return jsonError("invalid", "Choose a class.", 400);
@@ -37,6 +38,7 @@ export async function POST(request: Request): Promise<Response> {
       guardrails: readGuardrails(body.guardrails),
       timeLimitMinutes: typeof body.timeLimitMinutes === "number" ? body.timeLimitMinutes : 20,
       active: body.active !== false,
+      problems: body.problems,
     });
     return json({ space }, 201);
   } catch (error) {

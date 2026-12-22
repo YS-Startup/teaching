@@ -1,4 +1,12 @@
 import type { Dict } from "./en";
+import { platform } from "../features/platform";
+import { student } from "../features/student";
+import { planning } from "../features/planning";
+import { assessment } from "../features/assessment";
+import { classroom } from "../features/classroom";
+import { family } from "../features/family";
+import { parent } from "../features/parent";
+import { leader } from "../features/leader";
 
 export const es: Dict = {
   "app.name": "BrightPath",
@@ -603,4 +611,12 @@ export const es: Dict = {
   "error.generic": "Algo salió mal.",
   "error.forbidden": "No tienes acceso a esta página.",
   "error.tryAgain": "Inténtalo de nuevo",
+  ...platform.es,
+  ...student.es,
+  ...planning.es,
+  ...assessment.es,
+  ...classroom.es,
+  ...family.es,
+  ...parent.es,
+  ...leader.es,
 };

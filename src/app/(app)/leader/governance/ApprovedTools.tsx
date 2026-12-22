@@ -10,6 +10,7 @@ import { Field, describedBy } from "@/components/ui/Field";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { dateTime } from "@/lib/format";
 import type { ApprovedToolStatus, ApprovedToolView } from "@/lib/services/governance";
+import { ToolFamilySummary } from "@/components/ai/ToolFamilySummary";
 
 const STATUSES: ApprovedToolStatus[] = ["approved", "under_review", "retired"];
 
@@ -177,6 +178,15 @@ function AddToolForm() {
       <Field label={t("tools.notes")} htmlFor="tool-notes">
         <textarea id="tool-notes" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className={inputClasses} />
       </Field>
+      <ToolFamilySummary
+        name={name}
+        purpose={purpose}
+        dataShared={dataShared}
+        onUse={(draft) => {
+          setPurpose(draft.purpose);
+          setDataShared(draft.dataShared);
+        }}
+      />
       <Button type="submit" size="sm" disabled={busy || !name.trim() || !purpose.trim()}>
         {t("tools.add")}
       </Button>

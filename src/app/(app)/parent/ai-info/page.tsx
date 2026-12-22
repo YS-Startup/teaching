@@ -9,6 +9,7 @@ import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ConsentSwitch } from "../ConsentSwitch";
+import { AiTalkGuide } from "@/components/parent/AiTalkGuide";
 
 export default async function ParentAiInfoPage() {
   const user = await requirePageUser(["parent"]);
@@ -62,6 +63,10 @@ export default async function ParentAiInfoPage() {
           {t("leader.safeguardingLead")}: {policy.safeguardingLeadName} ({policy.safeguardingLeadEmail})
         </p>
       </Card>
+
+      <div className="mt-6">
+        <AiTalkGuide />
+      </div>
 
       <Card className="mt-6">
         <CardHeader title={t("tools.title")} description={t("tools.familyIntro")} />

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { TeacherReplyDraft } from "@/components/ai/TeacherReplyDraft";
 
 /**
  * The teacher side of a live session: send a message to the student, or give
@@ -79,6 +80,10 @@ export function TeacherJoin({ sessionId }: { sessionId: string }) {
             className={inputClasses}
           />
         </Field>
+        {/* The draft fills the box above; the teacher still presses send. */}
+        <div className="border-t border-line pt-3">
+          <TeacherReplyDraft sessionId={sessionId} onUse={setText} />
+        </div>
         <Button type="submit" disabled={busy || !text.trim()}>
           {t("common.send")}
         </Button>

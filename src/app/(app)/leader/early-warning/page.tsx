@@ -6,6 +6,8 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { InterventionForm } from "./InterventionForm";
 import { ReviewForm } from "./ReviewForm";
+import { AttendanceOutreach } from "@/components/ai/AttendanceOutreach";
+import { InterventionReview } from "@/components/ai/InterventionReview";
 
 export default async function LeaderEarlyWarningPage() {
   const user = await requirePageUser(["leader"]);
@@ -53,6 +55,8 @@ export default async function LeaderEarlyWarningPage() {
                   ))}
                 </ul>
 
+                <AttendanceOutreach studentId={student.studentId} />
+
                 <details className="mt-3 rounded-md border border-line p-3">
                   <summary className="cursor-pointer text-sm font-medium text-brand">
                     {student.intervention ? `${t("parent.supportPlan")} · ${t("leader.tier")} ${student.intervention.tier}` : t("leader.noPlan")}
@@ -67,6 +71,7 @@ export default async function LeaderEarlyWarningPage() {
                     suggestedTier={student.suggestedTier}
                     initial={student.intervention}
                   />
+                  {student.intervention ? <InterventionReview studentId={student.studentId} /> : null}
                 </details>
 
                 <div className="mt-3 border-t border-line pt-3">

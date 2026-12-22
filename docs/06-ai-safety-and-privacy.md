@@ -58,7 +58,9 @@ The deterministic check also runs on a message that arrives at the hard time lim
 still ends, and a concern in that message still gets its fixed reply and its alert. The second look
 runs there too when the rules find nothing: the model writes no coaching reply at the limit, and only
 what it saw in the message is used. A provider that fails at the limit is not replaced by the offline
-one, so that turn has no second look.
+one, so that turn has no second look. A coaching turn at the limit asks the same question through the
+coaching runner; when the configured provider fails there, the offline provider answers instead, reports
+no concern, and the turn has no second look.
 
 **A running test set.** `src/tests/unit/red-team.test.ts` lists the phrases the rules must catch, the
 school work they must leave alone, and the phrases they are known to miss. It is a test, not a
@@ -91,6 +93,19 @@ Post-flight checks remove anthropomorphic phrasing ("I think", "I feel", "I'm pr
 withhold a reply that contains a final answer when the space forbids it, replacing it with a
 question.
 
+**Coaching turns.** Explain your thinking, say it another way, word help and the end-of-session
+reflection are study-partner turns with a different task. They use the same system rules, the same
+safety check on what the student writes, the same second look, the same post-flight checks and the
+same transcript as any other turn. A coaching reply is checked against every problem in the space,
+not only the one in play, so it cannot state an answer. A coaching turn at the time limit ends the
+session; what the student wrote is still assessed and still gets its fixed reply and its alert.
+
+**Stuck starter.** On an assignment a teacher has opened to coaching, a student can ask for one
+guiding question on a question, at most five times. The reply is checked against that question's
+answer, which is never sent to the provider. What the student types is not stored: the product keeps
+no draft history. Only the number of helps is recorded, in the audit log. A safety concern in the
+text is handled as on any other student message, with an alert that has no session.
+
 ## 4. Escalation
 
 When the classifier raises a high-severity concern:
@@ -115,6 +130,12 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   counts, and the text the person is already looking at. The assignment report and the support plan
   draft contain no student name. The child summary contains only what the family can already see.
   Their summaries, reports and drafts are not stored.
+- The fifty AI features send only what [09-fifty-ai-features.md](./09-fifty-ai-features.md) §5 lists.
+  No feature sends a student's full name, email, date of birth or address; a first name only where
+  that table says so. A leader feature sends counts, never an alert excerpt. A family-facing draft
+  never receives a risk level, a behaviour incident or a score. A reply drafted from a family's
+  message, and a summary of a form's answers, have names and personal details removed before they
+  are sent.
 - Personal information detected in a message is replaced with a placeholder before storage.
 - The substitute hand-off a teacher prints for a class carries the roster's names, the study partner's instructions and the work still due. It has no grades, attendance, behaviour or contact details, but it is still a record of students and must be handled as one.
 - The platform stores tutor transcripts for the number of days in the policy (default 365). A
@@ -131,6 +152,7 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   does, and how to turn it off.
 - Every AI-generated or AI-assisted item is labelled in the interface: lesson drafts, feedback
   drafts, machine translations, announcements.
+- `/ai-features` lists every AI feature for anyone signed in: what it does and who decides.
 - A student may state, with each piece of work, whether and how they used AI. The statement is
   shown to the teacher while grading and to the family on the child's page.
 - The AI information page lists the tools the school has approved, what each is for and what data
@@ -140,10 +162,11 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
 
 ## 7. Audit
 
-`ai_audit_log` records each AI action: actor, role, feature (tutor, lesson plan, quiz, feedback,
-message, translation, explanation, announcement, and the eight feature tools), provider, status and
-flags. A concern raised by the model's second look is recorded as a `safety_response` with the model
-as its provider. Leaders can filter
+`ai_audit_log` records each AI action: actor, role, feature (the tutor, the seven built-in tools, every
+feature in the registry, the coaching turns and the stuck starter), provider, status and flags. A
+concern raised by the model's second look is recorded as a `safety_response` with the model as its
+provider. A rating a person gives a draft is recorded as a `draft_rating` row with the feature in
+its summary. A class update that a teacher sends is recorded with status `sent`. Leaders can filter
 the log by feature and status. Safety alerts are kept separately with their handling history.
 
 ## 8. Fairness and bias
@@ -182,11 +205,16 @@ no accounts; creating the first administrator is not built yet. The container im
 - No way for a student to ask for a second human review of feedback. All feedback is teacher-approved first.
 - No transcript purge job.
 - No self-service record export or correction workflow.
+- The feedback draft for a submission sends the student's answers as the student wrote them, names
+  included. The features added later, which also send what a student wrote, take names and personal
+  details out first.
 - No automated check for biased feedback across student groups. The feedback wording check looks at
   the language of one comment; it is English-only and does not compare comments across groups.
 - A message keeps one translation: a second reader in another language replaces the first.
 - Single-school deployment with no per-class data sharing rules beyond role checks.
 - The approved-tool register is a list the school maintains. The platform does not detect a tool
   in use that is not on it.
-- A form and its signed responses are shown in the language staff wrote them in. Families can
-  ask for an explanation in their own language, but there is no translated form.
+- A form and its signed responses are in the language staff wrote them in. A family can ask for a
+  machine translation of the title, description and questions to read, but it is not stored and is
+  not the text they sign.
+- The offline provider's coaching replies are in English only, and it cannot translate a lesson.

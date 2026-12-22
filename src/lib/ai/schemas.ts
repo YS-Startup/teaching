@@ -1,12 +1,11 @@
 import type { FeedbackFlagKind } from "@/lib/domain/feedback-language";
-import type { BuiltInToolName } from "./tools";
-import type { FeatureToolName } from "./feature-tools";
+import { FEATURES, type FeatureToolName } from "./features";
 
 /**
- * JSON schemas for structured model output. They live in their own module so
- * that a provider can read a tool's schema without importing the tool runner,
- * which imports the providers: that would be a cycle. Every property is
- * required and no object takes extra properties.
+ * JSON schemas for structured model output. A feature's schema lives with the
+ * feature, in `src/lib/ai/features`; this module collects them for the
+ * providers, and holds the schemas of the seven built-in tools. Every property
+ * is required and no object takes extra properties.
  */
 
 export const FLAG_KINDS: FeedbackFlagKind[] = [
@@ -19,7 +18,7 @@ export const FLAG_KINDS: FeedbackFlagKind[] = [
 ];
 
 /** JSON schemas for structured output. Every property is required. */
-export const TOOL_SCHEMAS: Record<BuiltInToolName, Record<string, unknown>> = {
+export const TOOL_SCHEMAS: Record<string, Record<string, unknown>> = {
   lesson_plan: {
     type: "object",
     additionalProperties: false,
@@ -140,137 +139,13 @@ export const TOOL_SCHEMAS: Record<BuiltInToolName, Record<string, unknown>> = {
   },
 };
 
-const strings = { type: "array", items: { type: "string" } } as const;
+function featureSchemas(): Record<FeatureToolName, Record<string, unknown>> {
+  const schemas = {} as Record<FeatureToolName, Record<string, unknown>>;
+  for (const name of Object.keys(FEATURES) as FeatureToolName[]) {
+    schemas[name] = FEATURES[name].schema;
+  }
+  return schemas;
+}
 
-/** JSON schemas for structured output. Every property is required. */
-export const FEATURE_SCHEMAS: Record<FeatureToolName, Record<string, unknown>> = {
-  session_summary: {
-    type: "object",
-    additionalProperties: false,
-    required: ["overview", "strengths", "struggles", "aiUse", "nextStep"],
-    properties: {
-      overview: { type: "string" },
-      strengths: strings,
-      struggles: strings,
-      aiUse: { type: "string" },
-      nextStep: { type: "string" },
-    },
-  },
-  assignment_report: {
-    type: "object",
-    additionalProperties: false,
-    required: ["overview", "gaps", "review", "smallGroup"],
-    properties: {
-      overview: { type: "string" },
-      gaps: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["question", "misconception", "reteach"],
-          properties: {
-            question: { type: "string" },
-            misconception: { type: "string" },
-            reteach: { type: "string" },
-          },
-        },
-      },
-      review: strings,
-      smallGroup: { type: "string" },
-    },
-  },
-  feedback_check: {
-    type: "object",
-    additionalProperties: false,
-    required: ["flags", "alignment", "revised"],
-    properties: {
-      flags: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["kind", "phrase", "why", "suggestion"],
-          properties: {
-            kind: { type: "string", enum: FLAG_KINDS },
-            phrase: { type: "string" },
-            why: { type: "string" },
-            suggestion: { type: "string" },
-          },
-        },
-      },
-      alignment: { type: "string" },
-      revised: { type: "string" },
-    },
-  },
-  check_in: {
-    type: "object",
-    additionalProperties: false,
-    required: ["subject", "body"],
-    properties: { subject: { type: "string" }, body: { type: "string" } },
-  },
-  child_summary: {
-    type: "object",
-    additionalProperties: false,
-    required: ["headline", "goingWell", "needsAttention", "atHome", "questionsToAsk"],
-    properties: {
-      headline: { type: "string" },
-      goingWell: strings,
-      needsAttention: strings,
-      atHome: strings,
-      questionsToAsk: strings,
-    },
-  },
-  differentiate: {
-    type: "object",
-    additionalProperties: false,
-    required: ["support", "core", "extension", "teacherNote"],
-    properties: {
-      support: {
-        type: "object",
-        additionalProperties: false,
-        required: ["text", "glossary"],
-        properties: {
-          text: { type: "string" },
-          glossary: {
-            type: "array",
-            items: {
-              type: "object",
-              additionalProperties: false,
-              required: ["term", "meaning"],
-              properties: { term: { type: "string" }, meaning: { type: "string" } },
-            },
-          },
-        },
-      },
-      core: {
-        type: "object",
-        additionalProperties: false,
-        required: ["text"],
-        properties: { text: { type: "string" } },
-      },
-      extension: {
-        type: "object",
-        additionalProperties: false,
-        required: ["text", "questions"],
-        properties: { text: { type: "string" }, questions: strings },
-      },
-      teacherNote: { type: "string" },
-    },
-  },
-  support_plan: {
-    type: "object",
-    additionalProperties: false,
-    required: ["goal", "strategy", "checkIn"],
-    properties: {
-      goal: { type: "string" },
-      strategy: { type: "string" },
-      checkIn: { type: "string" },
-    },
-  },
-  session_recap: {
-    type: "object",
-    additionalProperties: false,
-    required: ["did", "nextTime"],
-    properties: { did: { type: "string" }, nextTime: { type: "string" } },
-  },
-};
+/** JSON schemas for structured output, one per feature. Every property is required. */
+export const FEATURE_SCHEMAS = featureSchemas();

@@ -1,4 +1,12 @@
 import type { Locale } from "@/lib/types";
+import { platform } from "../features/platform";
+import { student } from "../features/student";
+import { planning } from "../features/planning";
+import { assessment } from "../features/assessment";
+import { classroom } from "../features/classroom";
+import { family } from "../features/family";
+import { parent } from "../features/parent";
+import { leader } from "../features/leader";
 
 /**
  * English is the source of truth. Other dictionaries must define every key;
@@ -607,6 +615,14 @@ export const en = {
   "error.generic": "Something went wrong.",
   "error.forbidden": "You do not have access to this page.",
   "error.tryAgain": "Try again",
+  ...platform.en,
+  ...student.en,
+  ...planning.en,
+  ...assessment.en,
+  ...classroom.en,
+  ...family.en,
+  ...parent.en,
+  ...leader.en,
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

@@ -8,6 +8,7 @@ import { score, shortDate } from "@/lib/format";
 import { Card, CardHeader, PageHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FeedbackEditor } from "./FeedbackEditor";
+import { ShortAnswerScore } from "@/components/ai/ShortAnswerScore";
 
 export default async function TeacherGradingDetailPage({ params }: { params: Promise<{ submissionId: string }> }) {
   const user = await requirePageUser(["teacher"]);
@@ -79,6 +80,9 @@ export default async function TeacherGradingDetailPage({ params }: { params: Pro
                         </>
                       )}
                     </p>
+                    {correct === null ? (
+                      <ShortAnswerScore submissionId={submission.id} questionId={question.id} />
+                    ) : null}
                   </li>
                 );
               })}

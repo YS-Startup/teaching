@@ -1,0 +1,313 @@
+/**
+ * Interface words for the AI features of this area. English is the source of
+ * truth; the other two dictionaries must define every key.
+ *
+ * Every feature in this area needs at least `feature.<tool_name>` (a short
+ * label for the audit log and the AI features page) and `ai.<tool_name>.about`
+ * (one sentence: what it does and who decides).
+ */
+const en = {
+  "ai.classroom.teacherNote": "What to check",
+
+  "feature.space_problems": "Study-partner problems",
+  "ai.space_problems.about":
+    "Drafts three reference problems, with hints, steps and answers, for a study-partner space. The teacher checks every answer and saves the space.",
+  "ai.space_problems.title": "Reference problems",
+  "ai.space_problems.button": "Draft reference problems",
+  "ai.space_problems.note":
+    "An AI draft. Check every answer and step before you use it. Nothing is saved until you save the space.",
+  "ai.space_problems.keywords": "Keywords",
+  "ai.space_problems.hints": "Hints",
+  "ai.space_problems.steps": "Worked steps",
+  "ai.space_problems.answer": "Answer",
+  "ai.space_problems.use": "Use these problems",
+  "ai.space_problems.used": "The problems are on the form. Save the space to store them.",
+  "ai.space_problems.remove": "Remove",
+  "ai.space_problems.removeOne": "Remove problem {number}",
+  "ai.space_problems.none": "No reference problems yet.",
+
+  "feature.space_instructions": "Coaching instructions",
+  "ai.space_instructions.about":
+    "Drafts the instructions a study-partner space gives the study partner. The teacher reads them, edits them and saves the space.",
+  "ai.space_instructions.title": "Coaching instructions",
+  "ai.space_instructions.button": "Draft instructions",
+  "ai.space_instructions.note":
+    "An AI draft. Read it before you use it: the study partner follows these instructions in every session.",
+  "ai.space_instructions.rationale": "Why this wording",
+  "ai.space_instructions.use": "Use these instructions",
+  "ai.space_instructions.used": "The instructions are in the form. Save the space to store them.",
+
+  "ai.space_drafts.hint": "Write a topic of at least 3 characters, then draft from it.",
+
+  "feature.cover_lesson": "Cover lessons",
+  "ai.cover_lesson.about":
+    "Drafts a 45-minute lesson a substitute can run, from the work still due and the open study-partner spaces. The teacher checks it and decides what to leave.",
+  "ai.cover_lesson.title": "Cover lesson",
+  "ai.cover_lesson.button": "Draft a cover lesson",
+  "ai.cover_lesson.note": "An AI draft. Check the timings and the work against your class before you leave it.",
+  "ai.cover_lesson.objective": "Objective",
+  "ai.cover_lesson.timeline": "Timeline",
+  "ai.cover_lesson.minutes": "Minutes",
+  "ai.cover_lesson.whatToDo": "What to do",
+  "ai.cover_lesson.collect": "What to collect",
+  "ai.cover_lesson.stuck": "If students are stuck",
+
+  "feature.class_ai_use": "Class study-partner use",
+  "ai.class_ai_use.about":
+    "Describes how a class used the study partner in the last 30 days and suggests adjustments to a space. The teacher decides whether to change anything.",
+  "ai.class_ai_use.title": "How the class uses the study partner",
+  "ai.class_ai_use.button": "Describe the last 30 days",
+  "ai.class_ai_use.note": "An AI draft written from counts. It shows what happened, not why.",
+  "ai.class_ai_use.overview": "Overview",
+  "ai.class_ai_use.patterns": "Patterns",
+  "ai.class_ai_use.suggestions": "Suggested adjustments",
+  "ai.class_ai_use.counts": "Counts for the last 30 days",
+  "ai.class_ai_use.space": "Space",
+  "ai.class_ai_use.sessions": "Sessions",
+  "ai.class_ai_use.minutes": "Minutes",
+  "ai.class_ai_use.students": "Students",
+  "ai.class_ai_use.messages": "Messages",
+  "ai.class_ai_use.answerRequests": "Answer requests",
+  "ai.class_ai_use.solutions": "Full solutions",
+  "ai.class_ai_use.helpRequests": "Asked for the teacher",
+  "ai.class_ai_use.highestStep": "Highest hint step",
+
+  "feature.teacher_reply": "Teacher messages into a session",
+  "ai.teacher_reply.about":
+    "Drafts a short message a teacher can send into a live study-partner session. The teacher reads it and sends it.",
+  "ai.teacher_reply.title": "Draft message for the student",
+  "ai.teacher_reply.button": "Draft a message",
+  "ai.teacher_reply.note": "An AI draft. Nothing is sent until you press send.",
+  "ai.teacher_reply.why": "Why this message",
+  "ai.teacher_reply.use": "Put it in the message box",
+  "ai.teacher_reply.used": "The draft is in the message box. Edit it if you want, then send it.",
+  "ai.teacher_reply.replaced": "The first draft stated an answer, so it was replaced with a question.",
+
+  "feature.class_update": "Class updates for families",
+  "ai.class_update.about":
+    "Drafts a short class update in the school's three languages. The teacher edits all three and decides whether to send.",
+  "ai.class_update.title": "Class update for families",
+  "ai.class_update.intro":
+    "One update for the whole class, in English, Spanish and Chinese. You edit all three; nothing is sent until you press send.",
+  "ai.class_update.class": "Class",
+  "ai.class_update.notes": "Note for families",
+  "ai.class_update.notesHint": "It appears in all three versions. The offline provider does not translate it.",
+  "ai.class_update.button": "Draft the update",
+  "ai.class_update.note": "An AI draft. Read all three versions before you send.",
+  "ai.class_update.subject": "Subject",
+  "ai.class_update.english": "English",
+  "ai.class_update.spanish": "Español",
+  "ai.class_update.chinese": "中文",
+  "ai.class_update.send": "Send to families",
+  "ai.class_update.sendNote":
+    "Each family gets the English text with the translation in their own language beside it, marked as written with AI.",
+  "ai.class_update.confirm":
+    "Send this update to the primary guardian of every student in {className}? It cannot be taken back.",
+  "ai.class_update.sendNow": "Send now",
+  "ai.class_update.sent": "Sent to {count} families.",
+  "ai.class_update.sentOne": "Sent to one family.",
+  "ai.class_update.none": "No message could be sent to this class: there is no guardian on file, or you cannot message the family.",
+  "ai.class_update.skipped": "{count} students got no message: there is no guardian on file for them, or you cannot message that family.",
+} as const;
+
+export const classroom = {
+  en,
+  es: {
+    "ai.classroom.teacherNote": "Qué revisar",
+
+    "feature.space_problems": "Problemas del compañero de estudio",
+    "ai.space_problems.about":
+      "Redacta tres problemas de referencia, con pistas, pasos y respuestas, para un espacio del compañero de estudio. El maestro revisa cada respuesta y guarda el espacio.",
+    "ai.space_problems.title": "Problemas de referencia",
+    "ai.space_problems.button": "Redactar problemas de referencia",
+    "ai.space_problems.note":
+      "Borrador de IA. Revise cada respuesta y cada paso antes de usarlo. No se guarda nada hasta que usted guarde el espacio.",
+    "ai.space_problems.keywords": "Palabras clave",
+    "ai.space_problems.hints": "Pistas",
+    "ai.space_problems.steps": "Pasos resueltos",
+    "ai.space_problems.answer": "Respuesta",
+    "ai.space_problems.use": "Usar estos problemas",
+    "ai.space_problems.used": "Los problemas están en el formulario. Guarde el espacio para conservarlos.",
+    "ai.space_problems.remove": "Quitar",
+    "ai.space_problems.removeOne": "Quitar el problema {number}",
+    "ai.space_problems.none": "Todavía no hay problemas de referencia.",
+
+    "feature.space_instructions": "Instrucciones de acompañamiento",
+    "ai.space_instructions.about":
+      "Redacta las instrucciones que un espacio da al compañero de estudio. El maestro las lee, las edita y guarda el espacio.",
+    "ai.space_instructions.title": "Instrucciones de acompañamiento",
+    "ai.space_instructions.button": "Redactar instrucciones",
+    "ai.space_instructions.note":
+      "Borrador de IA. Léalo antes de usarlo: el compañero de estudio sigue estas instrucciones en cada sesión.",
+    "ai.space_instructions.rationale": "Por qué esta redacción",
+    "ai.space_instructions.use": "Usar estas instrucciones",
+    "ai.space_instructions.used": "Las instrucciones están en el formulario. Guarde el espacio para conservarlas.",
+
+    "ai.space_drafts.hint": "Escriba un tema de al menos 3 caracteres y luego redacte a partir de él.",
+
+    "feature.cover_lesson": "Clases para suplentes",
+    "ai.cover_lesson.about":
+      "Redacta una clase de 45 minutos que un suplente puede dar, a partir del trabajo pendiente y de los espacios abiertos. El maestro la revisa y decide qué dejar.",
+    "ai.cover_lesson.title": "Clase para el suplente",
+    "ai.cover_lesson.button": "Redactar una clase para el suplente",
+    "ai.cover_lesson.note": "Borrador de IA. Revise los tiempos y el trabajo con su clase antes de dejarlo.",
+    "ai.cover_lesson.objective": "Objetivo",
+    "ai.cover_lesson.timeline": "Secuencia",
+    "ai.cover_lesson.minutes": "Minutos",
+    "ai.cover_lesson.whatToDo": "Qué hacer",
+    "ai.cover_lesson.collect": "Qué recoger",
+    "ai.cover_lesson.stuck": "Si los estudiantes se atascan",
+
+    "feature.class_ai_use": "Uso del compañero de estudio en la clase",
+    "ai.class_ai_use.about":
+      "Describe cómo una clase usó el compañero de estudio en los últimos 30 días y sugiere ajustes a un espacio. El maestro decide si cambia algo.",
+    "ai.class_ai_use.title": "Cómo usa la clase el compañero de estudio",
+    "ai.class_ai_use.button": "Describir los últimos 30 días",
+    "ai.class_ai_use.note": "Borrador de IA escrito a partir de recuentos. Muestra qué pasó, no por qué.",
+    "ai.class_ai_use.overview": "Resumen",
+    "ai.class_ai_use.patterns": "Patrones",
+    "ai.class_ai_use.suggestions": "Ajustes sugeridos",
+    "ai.class_ai_use.counts": "Recuentos de los últimos 30 días",
+    "ai.class_ai_use.space": "Espacio",
+    "ai.class_ai_use.sessions": "Sesiones",
+    "ai.class_ai_use.minutes": "Minutos",
+    "ai.class_ai_use.students": "Estudiantes",
+    "ai.class_ai_use.messages": "Mensajes",
+    "ai.class_ai_use.answerRequests": "Peticiones de respuesta",
+    "ai.class_ai_use.solutions": "Soluciones completas",
+    "ai.class_ai_use.helpRequests": "Pidieron al maestro",
+    "ai.class_ai_use.highestStep": "Paso de pista más alto",
+
+    "feature.teacher_reply": "Mensajes del maestro en una sesión",
+    "ai.teacher_reply.about":
+      "Redacta un mensaje breve que el maestro puede enviar a una sesión en vivo del compañero de estudio. El maestro lo lee y lo envía.",
+    "ai.teacher_reply.title": "Borrador de mensaje para el estudiante",
+    "ai.teacher_reply.button": "Redactar un mensaje",
+    "ai.teacher_reply.note": "Borrador de IA. No se envía nada hasta que usted pulse enviar.",
+    "ai.teacher_reply.why": "Por qué este mensaje",
+    "ai.teacher_reply.use": "Ponerlo en el cuadro de mensaje",
+    "ai.teacher_reply.used": "El borrador está en el cuadro de mensaje. Edítelo si quiere y luego envíelo.",
+    "ai.teacher_reply.replaced": "El primer borrador daba la respuesta, así que se cambió por una pregunta.",
+
+    "feature.class_update": "Avisos de clase para las familias",
+    "ai.class_update.about":
+      "Redacta un aviso breve para las familias en los tres idiomas de la escuela. El maestro edita los tres y decide si lo envía.",
+    "ai.class_update.title": "Aviso de clase para las familias",
+    "ai.class_update.intro":
+      "Un aviso para toda la clase, en inglés, español y chino. Usted edita los tres; no se envía nada hasta que pulse enviar.",
+    "ai.class_update.class": "Clase",
+    "ai.class_update.notes": "Nota para las familias",
+    "ai.class_update.notesHint": "Aparece en las tres versiones. El proveedor sin conexión no la traduce.",
+    "ai.class_update.button": "Redactar el aviso",
+    "ai.class_update.note": "Borrador de IA. Lea las tres versiones antes de enviar.",
+    "ai.class_update.subject": "Asunto",
+    "ai.class_update.english": "English",
+    "ai.class_update.spanish": "Español",
+    "ai.class_update.chinese": "中文",
+    "ai.class_update.send": "Enviar a las familias",
+    "ai.class_update.sendNote":
+      "Cada familia recibe el texto en inglés con la traducción en su idioma al lado, marcado como escrito con IA.",
+    "ai.class_update.confirm":
+      "¿Enviar este aviso al tutor principal de cada estudiante de {className}? No se puede deshacer.",
+    "ai.class_update.sendNow": "Enviar ahora",
+    "ai.class_update.sent": "Enviado a {count} familias.",
+    "ai.class_update.sentOne": "Enviado a una familia.",
+    "ai.class_update.none": "No se pudo enviar ningún mensaje a esta clase: no hay ningún tutor registrado o no puede escribir a la familia.",
+    "ai.class_update.skipped": "{count} estudiantes no recibieron mensaje: no hay ningún tutor registrado para ellos o no puede escribir a esa familia.",
+  } as Record<keyof typeof en, string>,
+  zh: {
+    "ai.classroom.teacherNote": "使用前请核对",
+
+    "feature.space_problems": "学习伙伴参考题",
+    "ai.space_problems.about":
+      "为学习伙伴空间起草三道参考题，附提示、解题步骤和答案。教师核对每个答案后保存空间。",
+    "ai.space_problems.title": "参考题",
+    "ai.space_problems.button": "起草参考题",
+    "ai.space_problems.note": "AI 草稿。使用前请核对每个答案和每一步。保存空间之前不会保存任何内容。",
+    "ai.space_problems.keywords": "关键词",
+    "ai.space_problems.hints": "提示",
+    "ai.space_problems.steps": "解题步骤",
+    "ai.space_problems.answer": "答案",
+    "ai.space_problems.use": "使用这些题目",
+    "ai.space_problems.used": "题目已填入表单。保存空间后才会储存。",
+    "ai.space_problems.remove": "移除",
+    "ai.space_problems.removeOne": "移除第 {number} 题",
+    "ai.space_problems.none": "还没有参考题。",
+
+    "feature.space_instructions": "辅导说明",
+    "ai.space_instructions.about": "起草学习伙伴空间给学习伙伴的辅导说明。教师阅读、修改后保存空间。",
+    "ai.space_instructions.title": "辅导说明",
+    "ai.space_instructions.button": "起草说明",
+    "ai.space_instructions.note": "AI 草稿。使用前请先阅读：学习伙伴在每次会话中都会遵循这些说明。",
+    "ai.space_instructions.rationale": "这样写的原因",
+    "ai.space_instructions.use": "使用这些说明",
+    "ai.space_instructions.used": "说明已填入表单。保存空间后才会储存。",
+
+    "ai.space_drafts.hint": "先写一个至少 3 个字符的主题，再据此起草。",
+
+    "feature.cover_lesson": "代课教案",
+    "ai.cover_lesson.about":
+      "根据尚未完成的作业和已开放的学习伙伴空间，起草一份代课教师可以照着上的 45 分钟教案。教师核对后决定留下什么。",
+    "ai.cover_lesson.title": "代课教案",
+    "ai.cover_lesson.button": "起草代课教案",
+    "ai.cover_lesson.note": "AI 草稿。留下之前，请对照您的班级核对时间安排和作业。",
+    "ai.cover_lesson.objective": "目标",
+    "ai.cover_lesson.timeline": "时间安排",
+    "ai.cover_lesson.minutes": "分钟",
+    "ai.cover_lesson.whatToDo": "做什么",
+    "ai.cover_lesson.collect": "要收什么",
+    "ai.cover_lesson.stuck": "如果学生卡住了",
+
+    "feature.class_ai_use": "班级使用学习伙伴的情况",
+    "ai.class_ai_use.about":
+      "描述一个班级在过去 30 天里如何使用学习伙伴，并建议对空间做哪些调整。是否调整由教师决定。",
+    "ai.class_ai_use.title": "班级如何使用学习伙伴",
+    "ai.class_ai_use.button": "描述过去 30 天",
+    "ai.class_ai_use.note": "根据统计数字写成的 AI 草稿。它只说明发生了什么，不说明原因。",
+    "ai.class_ai_use.overview": "概览",
+    "ai.class_ai_use.patterns": "规律",
+    "ai.class_ai_use.suggestions": "建议的调整",
+    "ai.class_ai_use.counts": "过去 30 天的统计",
+    "ai.class_ai_use.space": "空间",
+    "ai.class_ai_use.sessions": "会话数",
+    "ai.class_ai_use.minutes": "分钟",
+    "ai.class_ai_use.students": "学生数",
+    "ai.class_ai_use.messages": "消息数",
+    "ai.class_ai_use.answerRequests": "索要答案",
+    "ai.class_ai_use.solutions": "完整解答",
+    "ai.class_ai_use.helpRequests": "请求老师帮助",
+    "ai.class_ai_use.highestStep": "最高提示层级",
+
+    "feature.teacher_reply": "教师在会话中的留言",
+    "ai.teacher_reply.about": "起草一条教师可以发进学习伙伴实时会话的简短留言。教师阅读后发送。",
+    "ai.teacher_reply.title": "给学生的留言草稿",
+    "ai.teacher_reply.button": "起草留言",
+    "ai.teacher_reply.note": "AI 草稿。在您点击发送之前不会发出任何内容。",
+    "ai.teacher_reply.why": "这条留言的原因",
+    "ai.teacher_reply.use": "填入留言框",
+    "ai.teacher_reply.used": "草稿已填入留言框。可以修改后再发送。",
+    "ai.teacher_reply.replaced": "第一版草稿给出了答案，已改为提问。",
+
+    "feature.class_update": "给家长的班级通知",
+    "ai.class_update.about": "用学校的三种语言起草一份简短的班级通知。教师修改三个版本后决定是否发送。",
+    "ai.class_update.title": "给家长的班级通知",
+    "ai.class_update.intro": "面向全班的一份通知，有英文、西班牙文和中文三个版本。由您修改；在您点击发送之前不会发出。",
+    "ai.class_update.class": "班级",
+    "ai.class_update.notes": "给家长的留言",
+    "ai.class_update.notesHint": "留言会出现在三个版本中。离线提供方不会翻译它。",
+    "ai.class_update.button": "起草通知",
+    "ai.class_update.note": "AI 草稿。发送前请阅读三个版本。",
+    "ai.class_update.subject": "主题",
+    "ai.class_update.english": "English",
+    "ai.class_update.spanish": "Español",
+    "ai.class_update.chinese": "中文",
+    "ai.class_update.send": "发送给家长",
+    "ai.class_update.sendNote": "每个家庭收到英文正文，旁边附上其语言的译文，并标注为 AI 辅助撰写。",
+    "ai.class_update.confirm": "要把这份通知发给{className}每位学生的主要监护人吗？发送后无法撤回。",
+    "ai.class_update.sendNow": "立即发送",
+    "ai.class_update.sent": "已发送给 {count} 个家庭。",
+    "ai.class_update.sentOne": "已发送给一个家庭。",
+    "ai.class_update.none": "无法向这个班级发送任何消息：没有登记监护人，或您无法给该家庭发消息。",
+    "ai.class_update.skipped": "有 {count} 名学生没有收到消息：他们没有登记监护人，或您无法给该家庭发消息。",
+  } as Record<keyof typeof en, string>,
+};

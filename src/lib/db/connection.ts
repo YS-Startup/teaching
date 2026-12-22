@@ -39,6 +39,8 @@ export function getDb(): DatabaseSync {
     ensureColumn(db, "tutor_sessions", "extra_minutes", "INTEGER NOT NULL DEFAULT 0");
     ensureColumn(db, "submissions", "ai_use_note", "TEXT");
     ensureColumn(db, "messages", "reader_translated", "INTEGER NOT NULL DEFAULT 0");
+    // How far coaching may go on an assignment: 0 off, 1 a guiding question, 2 the question and its own hint.
+    ensureColumn(db, "assignments", "starter_level", "INTEGER NOT NULL DEFAULT 0");
     seedIfEmpty(db);
     globalThis.__brightPathDb = db;
   }

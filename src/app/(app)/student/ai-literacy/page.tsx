@@ -1,13 +1,12 @@
 import { requirePageUser } from "@/lib/auth/server";
 import { getPageContext } from "@/lib/page-context";
 import { getLiteracyProgress, LITERACY_LESSONS } from "@/lib/ai-literacy";
-import { Card, CardHeader, PageHeader } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { LessonCheck } from "./LessonCheck";
+import { PageHeader } from "@/components/ui/Card";
+import { LessonCard } from "@/components/student/LessonCard";
 
 export default async function AiLiteracyPage() {
   const user = await requirePageUser(["student"]);
-  const { t } = await getPageContext(user);
+  const { locale, t } = await getPageContext(user);
   const progress = getLiteracyProgress(user.id);
 
   return (
@@ -22,31 +21,22 @@ export default async function AiLiteracyPage() {
         }
       />
       <ol className="space-y-6">
-        {LITERACY_LESSONS.map((lesson, index) => {
-          const completed = progress.completed.includes(lesson.id);
-          return (
-            <li key={lesson.id}>
-              <Card>
-                <CardHeader
-                  title={`${index + 1}. ${lesson.title}`}
-                  description={`${lesson.minutes} ${t("common.minutes")}`}
-                  action={completed ? <StatusBadge status="graded" label={t("literacy.done")} /> : null}
-                />
-                <div className="space-y-2 text-ink">
-                  {lesson.body.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
-                </div>
-                <LessonCheck
-                  lessonId={lesson.id}
-                  question={lesson.check.question}
-                  options={lesson.check.options}
-                  completed={completed}
-                />
-              </Card>
-            </li>
-          );
-        })}
+        {LITERACY_LESSONS.map((lesson, index) => (
+          <li key={lesson.id}>
+            <LessonCard
+              lessonId={lesson.id}
+              index={index}
+              title={lesson.title}
+              minutes={lesson.minutes}
+              body={lesson.body}
+              question={lesson.check.question}
+              options={lesson.check.options}
+              completed={progress.completed.includes(lesson.id)}
+              lang={locale}
+              canTranslate={locale !== "en"}
+            />
+          </li>
+        ))}
       </ol>
     </>
   );

@@ -25,6 +25,7 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
     guardrails?: unknown;
     timeLimitMinutes?: unknown;
     active?: unknown;
+    problems?: unknown;
   }>(request);
   try {
     const space = updateSpace(auth.user, id, {
@@ -34,6 +35,8 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
       guardrails: readGuardrails(body.guardrails),
       timeLimitMinutes: typeof body.timeLimitMinutes === "number" ? body.timeLimitMinutes : undefined,
       active: typeof body.active === "boolean" ? body.active : undefined,
+      // Only when the request carries problems: an update without them leaves the saved ones alone.
+      problems: body.problems === undefined ? undefined : body.problems,
     });
     return json({ space });
   } catch (error) {

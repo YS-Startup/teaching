@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { dateTime, shortDate } from "@/lib/format";
 import type { StaffFormDetail, StaffFormStudent } from "@/lib/services/forms";
 import { FormActions } from "./FormActions";
+import { FormSummary } from "@/components/ai/FormSummary";
 import { audienceLabel, type Translate } from "./FormsTable";
 
 /** One form as staff see it: what it asks, who has signed and what to do next. */
@@ -91,6 +92,7 @@ export function FormDetail({
             {t("forms.export")}
           </a>
         </div>
+        <FormSummary formId={form.id} />
       </Card>
 
       <section aria-labelledby="form-fields-heading" className="mt-6">

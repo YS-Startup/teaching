@@ -20,10 +20,12 @@ import type {
   TranslateInput,
   Translation,
 } from "../tools";
+import { demoCoachReply } from "./demo-coach";
 import { DEMO_FEATURE_TOOLS } from "./demo-features";
+import { DEMO_MODEL } from "./model";
 import type { AiProvider, ToolRunResult, TutorReplyInput, TutorReplyOutput } from "./types";
 
-export const DEMO_MODEL = "demo-offline-v1";
+export { DEMO_MODEL };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -52,6 +54,8 @@ function safeStep(problem: SpaceProblem, index: number): string {
 }
 
 function tutorReply(input: TutorReplyInput): TutorReplyOutput {
+  // A coaching turn has its own replies; they are coaching, not the hint ladder.
+  if (input.mode) return demoCoachReply(input);
   const { level, problem, guardrails, topic } = input;
   const name = input.studentFirstName;
   let reply: string;
@@ -512,6 +516,50 @@ const PHRASEBOOK: Record<string, Partial<Record<Locale, string>>> = {
     "Gracias por su mensaje. Sofia ya se siente mejor y volverá a clases el lunes. ¿Podría enviarme las tareas que perdió?",
   )]: {
     en: "Thank you for your message. Sofia is feeling better and will be back in class on Monday. Could you send me the work she missed?",
+  },
+  // The approved teacher feedback a family can open, so that a family reading
+  // another language can ask for it in translation.
+  [key(
+    "Maya showed a good understanding of ecosystem vocabulary. Next step: ask for a hint before giving up on a hard item.",
+  )]: {
+    es: "Maya mostró una buena comprensión del vocabulario de los ecosistemas. Siguiente paso: pedir una pista antes de rendirse ante una pregunta difícil.",
+    zh: "Maya 对生态系统词汇理解得很好。下一步：遇到难题时先求助提示，不要轻易放弃。",
+  },
+  [key(
+    "Maya showed a good understanding of equivalent fractions. Next step: draw a quick picture or number line for the next problem.",
+  )]: {
+    es: "Maya mostró una buena comprensión de las fracciones equivalentes. Siguiente paso: dibujar una imagen rápida o una recta numérica para el siguiente problema.",
+    zh: "Maya 对等值分数理解得很好。下一步：做下一道题时画一个简单的图或数轴。",
+  },
+  [key(
+    "Maya showed a good understanding of writing a summary. Next step: check the units or the key words before answering.",
+  )]: {
+    es: "Maya mostró una buena comprensión de cómo escribir un resumen. Siguiente paso: revisar las unidades o las palabras clave antes de responder.",
+    zh: "Maya 对如何写摘要理解得很好。下一步：作答前先检查单位或关键词。",
+  },
+  [key(
+    "Leo showed a good understanding of two-step equations. Next step: explain one answer out loud at home, in your own words.",
+  )]: {
+    es: "Leo mostró una buena comprensión de las ecuaciones de dos pasos. Siguiente paso: explicar una respuesta en voz alta en casa, con sus propias palabras.",
+    zh: "Leo 对两步方程理解得很好。下一步：在家用自己的话大声讲解一道题的答案。",
+  },
+  [key(
+    "Zara showed a good understanding of ecosystem vocabulary. Next step: check the units or the key words before answering.",
+  )]: {
+    es: "Zara mostró una buena comprensión del vocabulario de los ecosistemas. Siguiente paso: revisar las unidades o las palabras clave antes de responder.",
+    zh: "Zara 对生态系统词汇理解得很好。下一步：作答前先检查单位或关键词。",
+  },
+  [key(
+    "Zara showed a good understanding of equivalent fractions. Next step: explain one answer out loud at home, in your own words.",
+  )]: {
+    es: "Zara mostró una buena comprensión de las fracciones equivalentes. Siguiente paso: explicar una respuesta en voz alta en casa, con sus propias palabras.",
+    zh: "Zara 对等值分数理解得很好。下一步：在家用自己的话大声讲解一道题的答案。",
+  },
+  [key(
+    "Zara showed a good understanding of writing a summary. Next step: keep writing each step so the reasoning is easy to follow.",
+  )]: {
+    es: "Zara mostró una buena comprensión de cómo escribir un resumen. Siguiente paso: seguir escribiendo cada paso para que el razonamiento sea fácil de seguir.",
+    zh: "Zara 对如何写摘要理解得很好。下一步：继续把每一步都写出来，这样推理过程一目了然。",
   },
 };
 

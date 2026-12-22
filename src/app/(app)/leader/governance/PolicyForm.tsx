@@ -6,6 +6,7 @@ import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import type { SchoolPolicy } from "@/lib/types";
+import { PolicyStatement } from "@/components/ai/PolicyStatement";
 
 const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -105,6 +106,8 @@ export function PolicyForm({ initial }: { initial: SchoolPolicy }) {
       <Field label={t("leader.statement")} htmlFor="policy-statement">
         <textarea id="policy-statement" rows={3} value={statement} onChange={(event) => setStatement(event.target.value)} className={inputClasses} />
       </Field>
+
+      <PolicyStatement statement={statement} onUse={setStatement} />
 
       <Button type="submit" disabled={busy}>
         {t("common.save")}

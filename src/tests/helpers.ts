@@ -16,6 +16,8 @@ export function useTestDb(): void {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "brightpath-test-"));
     process.env.DATABASE_PATH = path.join(dir, "test.db");
     process.env.AI_PROVIDER = "demo";
+    // The per-person limit on AI requests is exercised in its own test, not by the length of a test file.
+    process.env.AI_RATE_LIMIT_PER_10_MIN = "100000";
     process.env.SESSION_SECRET = "test-session-secret";
     closeDb();
     getDb();

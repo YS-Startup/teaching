@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { FEATURE_SCHEMAS, TOOL_SCHEMAS } from "../schemas";
-import type { FeatureToolName } from "../feature-tools";
+import { FEATURES, type FeatureToolName } from "../features";
+import { TOOL_SCHEMAS } from "../schemas";
 import type { BuiltInToolName, ToolName } from "../tools";
 import type {
   AiProvider,
@@ -129,24 +129,16 @@ const BUILT_IN_INSTRUCTIONS: Record<BuiltInToolName, string> = {
     "Draft a short school announcement for families from the topic and details. Keep it factual, plain and under 120 words.",
 };
 
-const FEATURE_INSTRUCTIONS: Record<FeatureToolName, string> = {
-  session_summary:
-    "Summarise one study-partner session for the student's teacher. The transcript is the record: do not infer anything it does not show. Say what the student did, where they got stuck, and how they used the AI (tried first, or asked for the answer). End with one concrete next step for the teacher. Do not repeat personal details from the transcript.",
-  assignment_report:
-    "Write a short report on one assignment for the teacher, from the class's results. Identify a learning gap only where the correct rate is low, say what the wrong answers suggest, and give a concrete reteach idea. Do not name students. Describe this assignment only; do not claim the class has improved or fallen behind.",
-  feedback_check:
-    "Review a teacher's draft feedback before it is released to a student. Flag deficit language, labels, comparisons with other students, absolutes such as always and never, a reprimanding tone, and anything the results do not support. For each flag quote the phrase, say why it matters and suggest a replacement. Then say how the comment fits the rubric, and give a revised comment that keeps the teacher's meaning and every fact. If nothing needs flagging, return an empty flags list and the comment unchanged.",
-  check_in:
-    "Draft a short, warm message from a teacher to a parent or guardian, in the given language. Use only the facts provided and add nothing. Do not mention risk levels, behaviour or scores. Keep it under 120 words and end with one question that invites a reply.",
-  child_summary:
-    "Write a plain-language summary for a parent or guardian about their child, in the given language. Use only the facts provided. Avoid education jargon and judgements, and do not compare the child with anyone else. Give concrete things to do at home and questions to ask the teacher.",
-  differentiate:
-    "Adapt a passage for a class at three levels. The support version uses shorter sentences and plainer words, keeps the meaning, and lists the harder words in a glossary. The core version keeps the text as written, with only light edits. The extension version keeps the text and adds questions that ask for evidence and reasoning. Do not add facts the passage does not contain. In teacherNote, say what changed and what the teacher should check.",
-  support_plan:
-    "Draft a support plan for an educator to review, from the listed early-warning factors. The factors show what the data says, not why; do not guess at causes. Write one measurable goal, a strategy that fits the factors, and how to check whether it is working. Do not mention tier placement or a diagnosis.",
-  session_recap:
-    "Write a short recap for the student at the end of a study session, in the given language. Name what the student did without stating any final answer. Give one specific thing to try next time. Do not claim feelings or a relationship.",
-};
+/** What the model is asked to do for each feature. Each feature says so in its own file. */
+function featureInstructions(): Record<FeatureToolName, string> {
+  const instructions = {} as Record<FeatureToolName, string>;
+  for (const name of Object.keys(FEATURES) as FeatureToolName[]) {
+    instructions[name] = FEATURES[name].instruction;
+  }
+  return instructions;
+}
+
+const FEATURE_INSTRUCTIONS = featureInstructions();
 
 const TOOL_INSTRUCTIONS: Record<ToolName, string> = {
   ...BUILT_IN_INSTRUCTIONS,
@@ -154,7 +146,7 @@ const TOOL_INSTRUCTIONS: Record<ToolName, string> = {
 };
 
 function schemaFor(tool: ToolName): Record<string, unknown> {
-  if (tool in FEATURE_SCHEMAS) return FEATURE_SCHEMAS[tool as FeatureToolName];
+  if (tool in FEATURES) return FEATURES[tool as FeatureToolName].schema;
   if (tool !== "translate") return TOOL_SCHEMAS[tool as BuiltInToolName];
   // `machine` and `available` are set by this provider, not by the model.
   return {

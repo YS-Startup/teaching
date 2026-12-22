@@ -5,8 +5,9 @@ import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import type { SpaceGuardrails } from "@/lib/types";
+import type { SpaceGuardrails, SpaceProblem } from "@/lib/types";
 import type { SpaceView } from "@/lib/services/tutor";
+import { SpaceDrafts } from "@/components/ai/SpaceDrafts";
 
 /**
  * Create a tutor space, or edit an existing one. The teacher decides the
@@ -26,6 +27,7 @@ export function SpaceForm({ classes, space }: { classes: { id: string; name: str
   const [noDirectAnswers, setNoDirectAnswers] = useState(space?.guardrails.noDirectAnswers ?? true);
   const [workedExample, setWorkedExample] = useState(space?.guardrails.workedExampleAfterAttempt ?? false);
   const [maxHintLevel, setMaxHintLevel] = useState<1 | 2 | 3>(space?.guardrails.maxHintLevel ?? 3);
+  const [problems, setProblems] = useState<SpaceProblem[]>(space?.problems ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -46,6 +48,7 @@ export function SpaceForm({ classes, space }: { classes: { id: string; name: str
           topic,
           instructions,
           guardrails,
+          problems,
           timeLimitMinutes: limit,
           active: editing ? space!.active : true,
         }),
@@ -59,6 +62,7 @@ export function SpaceForm({ classes, space }: { classes: { id: string; name: str
         setTitle("");
         setTopic("");
         setInstructions("");
+        setProblems([]);
       }
       setSaved(true);
       router.refresh();
@@ -72,8 +76,8 @@ export function SpaceForm({ classes, space }: { classes: { id: string; name: str
   return (
     <form onSubmit={onSubmit} className="mt-3 space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("planner.class")} htmlFor="{id}-class" required>
-          <select id="{id}-class" value={classId} onChange={(event) => setClassId(event.target.value)} className={inputClasses}>
+        <Field label={t("planner.class")} htmlFor={`${id}-class`} required>
+          <select id={`${id}-class`} value={classId} onChange={(event) => setClassId(event.target.value)} className={inputClasses}>
             {classes.map((cls) => (
               <option key={cls.id} value={cls.id}>
                 {cls.name}
@@ -81,23 +85,56 @@ export function SpaceForm({ classes, space }: { classes: { id: string; name: str
             ))}
           </select>
         </Field>
-        <Field label={t("teacher.title2")} htmlFor="{id}-title" required>
-          <input id="{id}-title" value={title} onChange={(event) => setTitle(event.target.value)} className={inputClasses} required />
+        <Field label={t("teacher.title2")} htmlFor={`${id}-title`} required>
+          <input id={`${id}-title`} value={title} onChange={(event) => setTitle(event.target.value)} className={inputClasses} required />
         </Field>
       </div>
-      <Field label={t("planner.topic")} htmlFor="{id}-topic" required>
-        <input id="{id}-topic" value={topic} onChange={(event) => setTopic(event.target.value)} className={inputClasses} required />
+      <Field label={t("planner.topic")} htmlFor={`${id}-topic`} required>
+        <input id={`${id}-topic`} value={topic} onChange={(event) => setTopic(event.target.value)} className={inputClasses} required />
       </Field>
-      <Field label={t("planner.notes")} htmlFor="{id}-instructions">
-        <textarea id="{id}-instructions" rows={2} value={instructions} onChange={(event) => setInstructions(event.target.value)} className={inputClasses} />
+      <Field label={t("planner.notes")} htmlFor={`${id}-instructions`}>
+        <textarea id={`${id}-instructions`} rows={2} value={instructions} onChange={(event) => setInstructions(event.target.value)} className={inputClasses} />
       </Field>
+      <SpaceDrafts
+        classId={classId}
+        topic={topic}
+        title={title}
+        instructions={instructions}
+        guardrails={{ noDirectAnswers, workedExampleAfterAttempt: workedExample, maxHintLevel }}
+        onInstructions={setInstructions}
+        onProblems={setProblems}
+      />
+      <div className="space-y-2">
+        <p className="text-sm text-ink-2">
+          {t("teacher.problems")}: {problems.length}
+        </p>
+        {problems.length === 0 ? (
+          <p className="text-sm text-ink-2">{t("ai.space_problems.none")}</p>
+        ) : (
+          <ol className="list-decimal space-y-2 pl-5 text-sm">
+            {problems.map((problem, index) => (
+              <li key={`${problem.id}-${index}`} className="flex flex-wrap items-start justify-between gap-2">
+                <span className="text-ink">{problem.prompt}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setProblems(problems.filter((_, position) => position !== index))}
+                  aria-label={t("ai.space_problems.removeOne", { number: index + 1 })}
+                >
+                  {t("ai.space_problems.remove")}
+                </Button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("tutor.limit")} htmlFor="{id}-limit">
-          <input id="{id}-limit" type="number" min={5} max={60} value={limit} onChange={(event) => setLimit(Number(event.target.value))} className={inputClasses} />
+        <Field label={t("tutor.limit")} htmlFor={`${id}-limit`}>
+          <input id={`${id}-limit`} type="number" min={5} max={60} value={limit} onChange={(event) => setLimit(Number(event.target.value))} className={inputClasses} />
         </Field>
-        <Field label={t("teacher.hintDepth")} htmlFor="{id}-hint-level">
+        <Field label={t("teacher.hintDepth")} htmlFor={`${id}-hint-level`}>
           <select
-            id="{id}-hint-level"
+            id={`${id}-hint-level`}
             value={maxHintLevel}
             onChange={(event) => setMaxHintLevel(Number(event.target.value) as 1 | 2 | 3)}
             className={inputClasses}

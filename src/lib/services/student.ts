@@ -58,10 +58,11 @@ interface AssignmentJoin {
   feedback_status: FeedbackStatus | null;
   submitted_at: string | null;
   ai_use_note: string | null;
+  starter_level: number;
 }
 
 const ASSIGNMENT_SELECT = `
-  SELECT a.id, a.title, a.description, a.subject, a.due_date, a.questions_json, c.name AS class_name,
+  SELECT a.id, a.title, a.description, a.subject, a.due_date, a.questions_json, a.starter_level, c.name AS class_name,
          s.status, s.score, s.max_score, s.feedback_status, s.submitted_at, s.ai_use_note
   FROM assignments a
   JOIN classes c ON c.id = a.class_id
@@ -100,6 +101,8 @@ export interface AssignmentDetail {
   subject: string;
   className: string;
   dueDate: string;
+  /** How far coaching may go on this work: 0 off, 1 a guiding question, 2 the question and its own hint. */
+  starterLevel: number;
   /** Without answers or explanations. */
   questions: Question[];
   submission: {
@@ -140,6 +143,7 @@ export function getAssignmentForStudent(
     subject: row.subject,
     className: row.class_name,
     dueDate: row.due_date,
+    starterLevel: row.starter_level,
     questions: submitted ? questions : questionsForStudent(questions),
     submission: {
       status,

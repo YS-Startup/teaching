@@ -1,15 +1,12 @@
-import { json, requireUser } from "@/lib/auth/user";
+import { aiRoute } from "@/lib/ai-route";
 import { endSessionWithRecap } from "@/lib/services/ai";
-import { handleError, type RouteContext } from "@/lib/api";
 
-/** End a session. The student gets a short recap of what they did. */
-export async function POST(request: Request, context: RouteContext): Promise<Response> {
-  const auth = requireUser(request, ["student", "teacher"]);
-  if (!auth.ok) return auth.response;
-  const { id } = await context.params;
-  try {
-    return json({ session: await endSessionWithRecap(auth.user, id) });
-  } catch (error) {
-    return handleError(error);
-  }
-}
+/**
+ * End a session. The student gets a short recap of what they did, and may write one sentence about
+ * what they learned first. A reflection is a coaching turn, so this counts against the person's
+ * limit like any other AI request.
+ */
+export const POST = aiRoute<{ id: string }>(["student", "teacher"], async ({ user, params, body }) => {
+  const reflection = typeof body.reflection === "string" ? body.reflection.slice(0, 1000) : "";
+  return { session: await endSessionWithRecap(user, params.id, reflection) };
+});

@@ -6,6 +6,7 @@ import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { addDays, todayISO } from "@/lib/domain/dates";
+import { FormDraft } from "@/components/ai/FormDraft";
 
 const MAX_FIELDS = 10;
 const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -118,7 +119,22 @@ export function CreateForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
+    <>
+      <FormDraft
+        onUse={(draft) => {
+          setTitle(draft.title);
+          setDescription(draft.description);
+          setFields(
+            draft.fields.slice(0, MAX_FIELDS).map((field) => ({
+              key: nextKey.current++,
+              label: field.label,
+              type: field.type,
+              required: field.required,
+            })),
+          );
+        }}
+      />
+      <form ref={formRef} onSubmit={onSubmit} className="space-y-3">
       <Field label={t("forms.name")} htmlFor="form-title" required>
         <input
           id="form-title"
@@ -278,6 +294,7 @@ export function CreateForm({
           </p>
         ) : null}
       </div>
-    </form>
+      </form>
+    </>
   );
 }

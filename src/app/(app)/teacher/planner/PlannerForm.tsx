@@ -7,10 +7,24 @@ import { Button, inputClasses } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { Field } from "@/components/ui/Field";
 import { AiLabel } from "@/components/ui/Card";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { SummaryList } from "@/components/ai/SummaryList";
+import { DraftPanel } from "@/components/ai/DraftPanel";
+import { ProviderNote } from "@/components/ai/ProviderNote";
+import { RateDraft } from "@/components/ai/RateDraft";
+import { useAiCall } from "@/components/ai/useAiCall";
+import type { ItemCheck } from "@/lib/ai/features/item-check";
 import type { LessonPlanDraft, QuizDraft } from "@/lib/ai/tools";
 import type { Question } from "@/lib/types";
 
 type Tool = "quiz" | "lesson_plan";
+
+interface ItemCheckResponse {
+  data: ItemCheck;
+  provider: string;
+  model: string;
+  fallback: boolean;
+}
 
 /**
  * Draft a lesson plan or a quiz. The model produces a draft; the teacher
@@ -38,6 +52,13 @@ export function PlannerForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const checking = useAiCall<ItemCheckResponse>();
+  // The item check, with the exact draft it was run on, so that a reply is
+  // only shown under the questions it was made for.
+  const [itemCheck, setItemCheck] = useState<{ draftKey: string; response: ItemCheckResponse } | null>(null);
+
+  const draftKey = quiz ? `${classId}:${JSON.stringify(quiz.questions)}:${JSON.stringify(quiz.rubric)}` : "";
+  const shownCheck = itemCheck && itemCheck.draftKey === draftKey ? itemCheck.response : null;
 
   async function request(url: string, payload: unknown): Promise<Record<string, unknown> | null> {
     setBusy(true);
@@ -106,6 +127,18 @@ export function PlannerForm({
         ? { ...current, questions: current.questions.map((question, i) => (i === index ? { ...question, ...patch } : question)) }
         : current,
     );
+  }
+
+  /** Check the draft's questions before they are published. Advisory: nothing is changed. */
+  async function checkItems() {
+    if (!quiz) return;
+    const key = draftKey;
+    const body = await checking.run("/api/teacher/ai/item-check", {
+      classId,
+      questions: quiz.questions,
+      rubric: quiz.rubric,
+    });
+    if (body) setItemCheck({ draftKey: key, response: body });
   }
 
   return (
@@ -278,6 +311,56 @@ export function PlannerForm({
               </li>
             ))}
           </ol>
+
+          <div className="space-y-2">
+            <p className="text-sm text-ink-2">{t("ai.item_check.intro")}</p>
+            <Button variant="secondary" onClick={() => void checkItems()} disabled={checking.busy || busy} aria-busy={checking.busy}>
+              {t("ai.item_check.button")}
+            </Button>
+            {checking.error ? (
+              <p role="alert" className="text-sm text-[#b42318]">
+                {checking.error}
+              </p>
+            ) : null}
+            {shownCheck ? (
+              <DraftPanel title={t("ai.item_check.title")} note={t("ai.item_check.note")}>
+                <ProviderNote provider={shownCheck.provider} model={shownCheck.model} fallback={shownCheck.fallback} />
+                <SummaryList title={t("ai.item_check.overall")} items={[shownCheck.data.overall]} />
+                <div>
+                  <h3 className="text-sm font-medium text-ink">{t("ai.item_check.issues")}</h3>
+                  <ul className="mt-1 space-y-2">
+                    {shownCheck.data.items.map((item) => (
+                      <li key={item.questionId} className="rounded-md border border-line bg-surface p-2 text-sm">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <p className="font-medium text-ink">{item.prompt}</p>
+                          <StatusBadge
+                            status={item.verdict === "ready" ? "graded" : "watch"}
+                            label={t(item.verdict === "ready" ? "ai.item_check.ready" : "ai.item_check.revise")}
+                          />
+                        </div>
+                        {item.issues.length > 0 ? (
+                          <ul className="mt-2 space-y-2">
+                            {item.issues.map((issue) => (
+                              <li key={`${issue.kind}-${issue.note}`}>
+                                <p className="text-ink">
+                                  <span className="font-medium text-ink">{t(`ai.item_check.kind.${issue.kind}`)}:</span> {issue.note}
+                                </p>
+                                <p className="text-ink-2">
+                                  <span className="font-medium text-ink">{t("ai.item_check.suggestion")}:</span> {issue.suggestion}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <SummaryList title={t("ai.teacherNote")} items={[shownCheck.data.teacherNote]} />
+                <RateDraft feature="item_check" />
+              </DraftPanel>
+            ) : null}
+          </div>
 
           <Field label={t("planner.dueDate")} htmlFor="quiz-due" required>
             <input id="quiz-due" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className={inputClasses} />

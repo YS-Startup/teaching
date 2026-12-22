@@ -60,6 +60,12 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | S6 | AI-use statement | When turning work in, a student may state whether and how they used AI (optional, at most 500 characters). It is stored with the submission, shown to the teacher while grading and to the family on the child's page, and is not returned before the work is turned in. |
 | S7 | Calendar | "Add to calendar" on each assignment not yet turned in, and one download for everything still ahead: school events and assignments due today or later. The file holds only that student's own items. |
 | S8 | Session recap | When a session with at least two student messages ends, the student sees two sentences: what they did and one thing to try next time. The recap states no final answer and is in the transcript the teacher reads. A session that ends at the time limit on a message that raised a safety concern gets no recap. |
+| S9 | Explain your thinking | In a session, the student writes how they solved the problem. The study partner says one thing the explanation makes clear and asks about one step it leaves out. It gives no score and states no answer. The safety check runs on the explanation first. |
+| S10 | Say it another way | The study partner restates its last message in simpler words and adds nothing. The restatement never states an answer the original did not. |
+| S11 | Word help | The student types one word from the task and gets a one-sentence meaning in the topic and an example. The study partner does not hint at the answer. |
+| S12 | Session reflection | When ending a session with at least two student messages, the student may write one sentence about what they learned. The study partner asks one follow-up question, and both are in the transcript. It is optional. A reflection that raises a safety concern gets the fixed message, an alert and no recap. |
+| S13 | A lesson in my language | An AI literacy lesson can be read in the student's language. Nothing is stored, and the check is still marked against the original lesson. |
+| S14 | Stuck starter | On an assignment the teacher has opened to coaching, the student can ask for one guiding question on a question, at most five times. The reply never states the answer, what the student types is not stored, and only the number of helps is recorded. |
 
 ### Teacher
 
@@ -80,6 +86,26 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | T13 | Feedback wording check | Before release, flags deficit language, labels, comparisons and absolutes, each with the phrase, the reason and a suggestion; says how the comment fits the rubric; offers a revision. Advisory: it never changes the stored feedback and never blocks approval. |
 | T14 | Differentiate a passage | Three versions of a pasted text: a supported version with a glossary, the core text, and an extension with questions. A note says what changed. Nothing is saved. |
 | T15 | Check-in draft | Drafts a short message to a family in their language from the attendance and work record, and shows the facts it used. A risk level, a behaviour incident and a score are never included. The teacher sends it. |
+| T16 | Materials | One page drafts, for a class: an exit ticket, a rubric, a bilingual word list, common misconceptions, a worked example, a reading passage, a reading-level check, word problems and discussion questions. Nothing is saved. |
+| T17 | Reteach practice | From an assignment's gaps, a short practice set with an answer key and a rubric. The teacher edits it and publishes it as a new assignment, or saves it as a draft. No student is named in the draft. |
+| T18 | Parallel quiz | A second form of a quiz: the same skills, different questions. The teacher edits it and publishes it. |
+| T19 | Question quality check | On the planner's draft quiz: ambiguity, giveaways, weak wrong options, reading level and rubric cover. A rule-based check always runs. Nothing in the quiz is changed. |
+| T20 | Plain-language instructions | An assignment's instructions as short steps, with one line for a family. The teacher sees it; students see it only if the teacher copies it in. |
+| T21 | Student-friendly rubric | A rubric rewritten as statements a student can check themselves. |
+| T22 | AI-use statements summary | A class's AI-use statements on one assignment, grouped into themes, with no names. |
+| T23 | Short-answer marking suggestion | For one answer a rule could not mark: a suggested score, the reason, what is missing and how sure it is. It is never saved, and the teacher decides the score. |
+| T24 | Conference talking points | For one student: what is going well, what to discuss, what to ask the family and what to agree. No risk level, behaviour or score. |
+| T25 | Report comment | One paragraph on a student's term, passed through the feedback wording rules. It is not saved or sent. |
+| T26 | Study-partner problems | Three reference problems, with hints, steps and answers, for a space. The teacher checks every answer and saves the space. |
+| T27 | Coaching instructions | Drafted instructions for a space. The teacher edits them and saves the space. |
+| T28 | Cover lesson | A 45-minute lesson a substitute can run, from the work still due and the open spaces. It carries no student name. |
+| T29 | Class study-partner use | How a class used the study partner in the last 30 days, per space, with suggested adjustments. It is written from counts. |
+| T30 | Teacher message into a session | A short draft message for a live session. It never states an answer, and the teacher sends it. |
+| T31 | Class update for families | A short update in English, Spanish and Chinese. The teacher edits all three and confirms; one message then goes to the primary guardian of each student, in that guardian's language, marked as written with AI. |
+| T32 | Reply from rough notes | A reply to a family message, in the family's language, saying only what the teacher's notes say. It fills the composer; the teacher sends it. |
+| T33 | Good news message | A positive message from specific facts, listed beside the draft. With no positive fact in the record there is nothing to draft. |
+| T34 | Form draft | A form's title, description and fields from a plain description. It fills the create form; the person saves or publishes. |
+| T35 | Form responses summary | The free-text answers of a form grouped into themes, with names and personal details removed. |
 
 ### Parent
 
@@ -97,6 +123,13 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | P10 | Calendar | "Add to calendar" on each event and on each assignment for a child. |
 | P11 | Child summary | A plain-language summary of the child's week in the parent's language, built from what the parent can already see: attendance, work due, approved feedback and study-partner use. Labelled as AI and as not a teacher's report. |
 | P12 | Message translation on request | A message in another language can be translated into the reader's language. The translation is labelled as a machine translation and the original stays one click away. |
+| P13 | Feedback translation | Approved teacher feedback in the family's language, labelled as a machine translation, beside the original. A draft is never translated, and nothing is stored. |
+| P14 | Form translation | A form's title, description and field labels in the family's language. The family signs the original. |
+| P15 | Home learning ideas | Three short activities tied to the child's current work and feedback. Labelled as written by AI and as not a teacher's instructions. |
+| P16 | Help writing a reply | The parent's rough notes turned into a clear reply in the language the recipient reads. It fills the composer; the parent sends it. |
+| P17 | Progress over the term | The term so far in plain language: attendance, work, what the feedback has been about, study-partner use, and what to ask. No score for a single piece of work and no comparison with another child. |
+| P18 | Talking about AI | Conversation starters built from the school's approved-use statement and the tools it has approved. |
+| P19 | Message thread summary | The family's last 20 messages in four parts: what they were about, what was agreed, what is to do and what is still open. Not stored. |
 
 ### School leader
 
@@ -111,6 +144,12 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | L7 | Approved AI tools | An inventory of AI tools the school has approved, is reviewing or has retired, with purpose, data shared, status and internal notes. A tool is retired, never deleted. |
 | L8 | Early-warning reviews | A leader records a decision about a flagged student from the early-warning list (no action, or action taken) with a reason; a teacher may record one through the API, as for support plans. The latest decision appears with the flag, and the dashboard counts students reviewed with no action by program group so a disproportionate pattern is visible. |
 | L9 | Support plan draft | Drafts a goal, a strategy and a check-in from the factors shown, and says that the factors show what the data says, not why. The draft never creates a plan; an educator saves it. |
+| L10 | Briefings | One page drafts an early-warning briefing, equity review questions, an AI use report for the board and a five-minute staff briefing. All are written from counts; none names a student or states a cause. |
+| L11 | Safety patterns | Patterns in 30 days of alerts by category, severity, grade and space, with no excerpt and no name. |
+| L12 | Attendance outreach plan | For a student flagged for attendance: who contacts the family, when and what to ask, and a first message in the family's language. Nothing is sent. |
+| L13 | Support plan review | Whether a plan is working, from the record in the 30 days before it and since. It changes nothing and records no decision. |
+| L14 | Family wording for a tool | An approved tool's purpose and data in plain words for the family's list. It fills the add-tool form. |
+| L15 | Plain-language policy statement | The approved-use statement rewritten for families, with what a family would still not know from it. It fills the policy form; nothing is saved until the leader saves the policy. |
 
 ### Cross-cutting
 
@@ -121,6 +160,9 @@ Status key: **v1** = in this release. **Later** = roadmap.
 | X3 | Responsive | Usable from 320px wide to desktop, with no horizontal scrolling of the page, and with the navigation reachable by keyboard. |
 | X4 | Accessible | WCAG 2.2 AA: skip link, headings, labels, focus visible, 24px minimum targets, contrast, status not by colour alone, reduced motion respected. |
 | X5 | AI provider | Works offline with a built-in deterministic provider for demos and tests; uses Claude when credentials are configured. Both sit behind one interface and the same safety pipeline. |
+| X6 | AI features page | Every AI feature, what it does and who decides, for anyone signed in. |
+| X7 | Draft rating | Two buttons under every draft, "Useful" and "Not useful". The rating is an audit row a leader can filter on. It changes nothing about the draft. |
+| X8 | AI request limit | Each person may make 60 AI requests in ten minutes (`AI_RATE_LIMIT_PER_10_MIN`). The count is kept in memory, so it holds per server process. |
 
 ## Non-goals for v1
 
@@ -165,6 +207,14 @@ and completion tracking (T8, P7, P8, L6), the approved-tool inventory and early-
 Ten AI features were designed and built on 21 December 2026 and are described in
 [08-ai-features.md](./08-ai-features.md): S3c, S8, T11 to T15, P11, P12 and L9. None of them is
 evaluated with students or teachers, and no claim is made that any of them improves learning.
+
+## What came from the fifty AI features
+
+Fifty more AI features were designed and built on 21 December 2026 and are described in
+[09-fifty-ai-features.md](./09-fifty-ai-features.md): S9 to S14, T16 to T35, P13 to P19, L10 to L15, and the
+cross-cutting X6 to X8. They add one column, `assignments.starter_level`, and no table. None of them is
+evaluated with students, teachers, parents or leaders, and no claim is made that any of them saves time or
+improves learning.
 
 ## Open questions for the school
 

@@ -42,8 +42,8 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
 }
 
 export const PAGES: Record<Role, string[]> = {
-  student: ["/student", "/student/assignments", "/student/assignments/asg_frac_add", "/student/tutor", "/student/ai-literacy"],
-  teacher: ["/teacher", "/teacher/classes/cls_g5math", "/teacher/classes/cls_g5math/handoff", "/teacher/planner", "/teacher/grading", "/teacher/tutor", "/teacher/messages", "/teacher/forms", "/teacher/forms/form_seed_class"],
-  parent: ["/parent", "/parent/children/stu_maya", "/parent/messages", "/parent/ai-info", "/parent/forms", "/parent/forms/form_seed_trip?studentId=stu_maya"],
-  leader: ["/leader", "/leader/early-warning", "/leader/safety", "/leader/governance", "/leader/announcements", "/leader/forms", "/leader/forms/form_seed_trip"],
+  student: ["/student", "/student/assignments", "/student/assignments/asg_frac_add", "/student/tutor", "/student/ai-literacy", "/ai-features"],
+  teacher: ["/teacher", "/teacher/classes/cls_g5math", "/teacher/classes/cls_g5math/handoff", "/teacher/planner", "/teacher/materials", "/teacher/grading", "/teacher/tutor", "/teacher/messages", "/teacher/forms", "/teacher/forms/form_seed_class", "/ai-features"],
+  parent: ["/parent", "/parent/children/stu_maya", "/parent/messages", "/parent/ai-info", "/parent/forms", "/parent/forms/form_seed_trip?studentId=stu_maya", "/ai-features"],
+  leader: ["/leader", "/leader/early-warning", "/leader/safety", "/leader/governance", "/leader/briefings", "/leader/announcements", "/leader/forms", "/leader/forms/form_seed_trip", "/ai-features"],
 };

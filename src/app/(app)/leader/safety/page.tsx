@@ -8,6 +8,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Card, EmptyState, PageHeader } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AlertActions } from "./AlertActions";
+import { SafetyPatterns } from "@/components/ai/SafetyPatterns";
 
 export default async function LeaderSafetyPage() {
   const user = await requirePageUser(["leader"]);
@@ -20,6 +21,10 @@ export default async function LeaderSafetyPage() {
       <Banner tone="info" className="mb-6">
         {t("leader.safeguardingNote")}
       </Banner>
+
+      <div className="mb-6">
+        <SafetyPatterns />
+      </div>
 
       {alerts.length === 0 ? (
         <EmptyState title={t("common.noItems")} />

@@ -8,6 +8,7 @@ import { formatDate, todayISO } from "@/lib/domain/dates";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { PrintButton } from "./PrintButton";
+import { CoverLesson } from "@/components/ai/CoverLesson";
 
 /**
  * One printable page with everything a substitute needs to run the class.
@@ -43,6 +44,10 @@ export default async function TeacherClassHandoffPage({ params }: { params: Prom
         action={<PrintButton />}
       />
       <p className="mb-6 text-sm text-ink-2">{t("handoff.generated", { date: formatDate(todayISO(), locale) })}</p>
+
+      <div className="mb-6 print:hidden">
+        <CoverLesson classId={handoff.class.id} />
+      </div>
 
       <section aria-labelledby="handoff-spaces-heading">
         <Card>

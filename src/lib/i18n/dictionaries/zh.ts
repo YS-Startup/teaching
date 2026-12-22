@@ -1,4 +1,12 @@
 import type { Dict } from "./en";
+import { platform } from "../features/platform";
+import { student } from "../features/student";
+import { planning } from "../features/planning";
+import { assessment } from "../features/assessment";
+import { classroom } from "../features/classroom";
+import { family } from "../features/family";
+import { parent } from "../features/parent";
+import { leader } from "../features/leader";
 
 export const zh: Dict = {
   "app.name": "BrightPath",
@@ -600,4 +608,12 @@ export const zh: Dict = {
   "error.generic": "出了点问题。",
   "error.forbidden": "你没有访问此页面的权限。",
   "error.tryAgain": "重试",
+  ...platform.zh,
+  ...student.zh,
+  ...planning.zh,
+  ...assessment.zh,
+  ...classroom.zh,
+  ...family.zh,
+  ...parent.zh,
+  ...leader.zh,
 };

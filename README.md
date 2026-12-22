@@ -67,6 +67,7 @@ provider fails on a turn, the offline provider answers that turn and the fallbac
 | `SESSION_SECRET` | development fallback | Key for session cookies; required in production |
 | `DEMO_MODE` | unset | `1` loads the demo school and its sign-in buttons in production; without it a production server starts empty |
 | `AI_PROVIDER` | `auto` | `demo`, `claude`, or `auto` |
+| `AI_RATE_LIMIT_PER_10_MIN` | `60` | AI requests one person may make in ten minutes; kept in memory, so it holds per server process |
 | `ANTHROPIC_API_KEY` | unset | Enables Claude in `auto` mode |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Model for the Claude provider |
 
@@ -110,12 +111,13 @@ Actions are pinned to commit SHAs; Dependabot keeps the pins and the npm depende
 docs/            research, requirements, architecture, design system, testing, safety and privacy
 src/app/         pages (App Router) and API route handlers
 src/components/  UI kit, charts, shell, tutor, message, calendar and form components
-src/lib/ai/      safety classifier, guardrails, hint ladder, tools, providers (offline and Claude)
+src/lib/ai/      one file per AI feature (features/), safety classifier, guardrails, hint ladder,
+                 coaching turns, providers (offline and Claude)
 src/lib/auth/    passwords, session tokens, access control
 src/lib/db/      schema, connection, seeded demo school
-src/lib/domain/  attendance, grades, early warning, calendar (pure functions)
-src/lib/i18n/    English, Spanish and Chinese dictionaries
-src/lib/services/use-case functions shared by pages and API routes
+src/lib/domain/  attendance, grades, early warning, calendar, readability (pure functions)
+src/lib/i18n/    English, Spanish and Chinese dictionaries, and one file of words per feature area
+src/lib/services/use-case functions shared by pages and API routes; the AI feature services are in ai/
 src/tests/       unit and integration tests
 e2e/             Playwright specs
 ```
@@ -130,11 +132,16 @@ e2e/             Playwright specs
 6. [AI safety, privacy and governance](docs/06-ai-safety-and-privacy.md) — responsibilities, classifier, escalation, data minimisation, gaps
 7. [Tools landscape](docs/07-tools-landscape.md) — what other products automate for each role, in the US and in Chinese K-12, and what the evidence says
 8. [Top ten AI features](docs/08-ai-features.md) — the ten features added after the first release, what each sends to a model, and what each is not
+9. [Fifty more AI features](docs/09-fifty-ai-features.md) — the fifty features added for students, teachers, parents and leaders: what each does, what it sends, who decides, and how each is built
 
 ## Known limits
 
 - The safety classifier is pattern-based. It is a floor, not a complete classifier.
 - A real deployment needs a data privacy agreement, a district AI policy, a named safeguarding lead and legal review.
 - Tutor transcripts are kept for the number of days in the policy, but the purge job is not built yet.
-- AI literacy lessons are in English only; the interface and safety messages are translated.
+- AI literacy lessons are in English only; the interface and safety messages are translated. A student
+  reading in another language can ask for a lesson in that language, which the offline provider cannot do.
+- The offline provider's coaching replies (word help, a restatement, the stuck starter) are in English only.
+- A draft is not stored: closing the page loses it, and asking again makes a new request.
+- The per-person limit on AI requests is kept in memory, so it holds per server process and resets on restart.
 - One school per deployment. Roster import, SMS delivery and single sign-on are on the roadmap.

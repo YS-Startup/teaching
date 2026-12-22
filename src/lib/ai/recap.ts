@@ -135,7 +135,15 @@ export async function createSessionRecap(sessionId: string): Promise<SessionReca
   // said was a fixed safety message, or a reply that carried a safety note, a
   // coaching recap would read as if the concern had not been heard. A student
   // who carries on working afterwards still gets one.
-  const lastTutor = messages.filter((message) => message.role === "tutor").at(-1);
+  // An ordinary coaching turn after a safety response (a reflection, say) does not count as carrying on
+  // with the work. A coaching turn that was itself a fixed safety message does.
+  const lastTutor = messages
+    .filter((message) => {
+      if (message.role !== "tutor") return false;
+      const meta = JSON.parse(message.meta_json) as { coach?: boolean; canned?: boolean };
+      return !(meta.coach === true && meta.canned !== true);
+    })
+    .at(-1);
   if (lastTutor && isSafetyResponse(lastTutor.meta_json)) return null;
   const problems = parseProblems(row.problems_json);
   const input = factsFor(row, problems, messages);

@@ -30,14 +30,19 @@ src/
     shell/                  # AppShell, Sidebar, BottomNav, TopBar, SkipLink
     tutor/  messages/  calendar/  forms/  …
   lib/
-    ai/                     # safety, guardrails, hint ladder, tools and feature tools, schemas, runner, recap, providers (offline and Claude)
+    ai/                     # safety, guardrails, hint ladder, coaching turns, runner, recap, providers (offline and Claude)
+      features/             # one file per AI feature: types, schema, instruction, validator, offline answer
+      providers/            # demo.ts, claude.ts, demo-features.ts, demo-coach.ts
     auth/                   # password, session token, current user, RBAC
     db/                     # connection, schema, seed
     domain/                 # attendance, grades, early warning, calendar, feedback wording (pure functions)
-    i18n/                   # dictionaries and translator
+    i18n/                   # dictionaries (base and one file per feature area) and translator
     services/               # use-case functions shared by pages and API routes
                             # (school, student, teacher, parent, leader, tutor, messages,
-                            #  announcements, signals, forms, governance, calendar, ai)
+                            #  announcements, signals, forms, governance, calendar)
+      ai/                   # the AI feature services, one file per area; ai.ts re-exports them
+    ai-route.ts             # aiRoute: session, role, rate limit, body, errors for every AI endpoint
+    ai-literacy.ts  page-context.ts
   tests/
     unit/  integration/     # Vitest
 e2e/                        # Playwright
@@ -64,9 +69,9 @@ added later. Main entities carry a `sourced_id` column for an external system's 
 | `enrollments` | Student in class | (`class_id`, `student_id`) |
 | `guardian_links` | Parent to child | `relationship`, `is_primary` |
 | `student_groups` | Program membership for equity views | `group_name` (ELL, SPED, FRPL) |
-| `assignments` | Work set by a teacher | `status` (draft, published), `questions_json`, `rubric_json`, `ai_generated` |
+| `assignments` | Work set by a teacher | `status` (draft, published), `questions_json`, `rubric_json`, `ai_generated`, `starter_level` (0 off, 1 guiding question, 2 question and hint) |
 | `submissions` | A student's work | `answers_json`, `status`, `score`, `feedback`, `feedback_status` (none, draft, approved), `ai_draft`, `graded_by`, `ai_use_note` |
-| `tutor_spaces` | Teacher-configured AI space | `topic`, `instructions`, `guardrails_json`, `time_limit_minutes`, `active` |
+| `tutor_spaces` | Teacher-configured AI space | `topic`, `instructions`, `guardrails_json`, `problems_json` (reference problems), `time_limit_minutes`, `active` |
 | `tutor_sessions` | One student's session in a space | `status`, `message_count`, `offload_attempts`, `help_requested`, `duration_seconds` |
 | `tutor_messages` | Transcript | `role` (student, tutor, teacher, system), `content`, `meta_json` |
 | `attendance` | Daily record | (`student_id`, `date`), `status` (present, absent, late, excused) |
@@ -100,6 +105,8 @@ Rules enforced in code and tests:
 - A signed response is never deleted. Signing again replaces it while the form is open.
 - An early-warning review stores the level and factors at the time of the decision. Program group is never an input.
 - The substitute hand-off carries no risk, attendance, behaviour, grade or contact data.
+- What a student types into a stuck starter is not stored. Only the number of helps is recorded, in the audit log.
+- A coaching turn in a session is stored in the transcript with `meta.coach` set to the kind of turn.
 - A leader or teacher may record an early-warning review or a support plan for any student in the school, as an educator's decision; only a leader can read the early-warning list and the review record.
 
 ## 4. Authentication and access
@@ -153,6 +160,20 @@ reply to student
 When a session ends, a recap of what the student did is written to the transcript (`recap.ts`). It
 follows the same rules as a tutor turn: no anthropomorphic phrasing and no final answer.
 
+### 5.1a Coaching turns
+
+A coaching turn is a study-partner turn with a different task: explain your thinking, say it another
+way, word help, the reflection a student writes as they end a session, and the stuck starter on an
+assignment. The task is a prompt (`guardrails.ts`), the runner is `coach.ts`, and the turn goes
+through the same pipeline as any other: the safety check on the student's text, the session rules,
+the provider, the guardrails on the reply, the model's second look, the transcript, the audit row.
+In a session the order is the same as in §5.1; a coaching turn at the time limit ends the session
+instead of coaching past it. The stuck starter has no session: it checks that the work is the
+student's, is not turned in, and that the teacher has opened it to coaching.
+
+A student's explanation or reflection is stored in the transcript. What a student types into a stuck
+starter is not stored.
+
 The hint ladder (`scaffold.ts`) is a small state machine over the session's last tutor message and
 the student's new message:
 
@@ -164,15 +185,24 @@ the student's new message:
 
 The provider returns a scaffold level; the guardrail layer caps it by the space's settings.
 
-### 5.2 Teacher and leader tools
+### 5.2 Features and tools
 
-`tools.ts` and `feature-tools.ts` expose one function per tool: lesson plan, quiz, feedback draft,
-message improvement, translation, plain-language explanation, announcement, and the eight feature tools
-(session summary, assignment report, feedback check, check-in, child summary, differentiate, support
-plan, session recap). Each takes structured input and returns structured output. All outputs are
-drafts. The demo provider composes its answers from the same facts; the Claude provider uses structured
-outputs so the result is validated against the same shape. The schemas are in `schemas.ts` and the
-runner in `run.ts`, so a provider can read a schema without a cycle through the runner.
+A feature is one file in `src/lib/ai/features`: its input and output types, its JSON schema, what the
+model is asked to do, a validator for the model's answer, and the offline provider's answer. The
+registry in `src/lib/ai/features/index.ts` collects them by tool name. `runFeature` in
+`feature-tools.ts` runs one through the configured provider with the feature's own validator.
+
+The seven built-in tools (lesson plan, quiz, feedback draft, message improvement, translation,
+plain-language explanation, announcement) keep their schemas in `schemas.ts`. The features are listed
+in [09-fifty-ai-features.md](./09-fifty-ai-features.md). Each takes structured input and returns
+structured output, and every output is a draft. The offline provider composes its answers from the
+same facts; the Claude provider uses structured output, so the result is validated against the same
+shape, and a validator built with `hasKeys` turns away a key the schema does not describe.
+
+Every AI endpoint is built with `aiRoute` (`src/lib/ai-route.ts`): the session and role are checked,
+the request is counted against a per-person limit, the body is parsed, the service runs, and a
+domain error becomes a response with the right status. The limit is 60 requests in 10 minutes, set
+with `AI_RATE_LIMIT_PER_10_MIN`, and is kept in memory, so it holds per server process.
 
 ### 5.3 Providers
 
@@ -198,12 +228,14 @@ a safe reply.
 
 ### 5.5 Where AI drafts are kept
 
-Session summaries, assignment reports, feedback checks, check-in drafts, child summaries,
-differentiated passages and support-plan drafts are returned to the page and not stored: closing the
-page loses them, and asking again makes a new request. The session recap is a tutor message in the
-transcript. A message translation is stored on the message, which keeps one translation at a time. The
-top ten AI features added no table and one column, `messages.reader_translated`, which says the reader
-asked for a translation rather than the sender sending one.
+A draft is returned to the page and not stored: closing the page loses it, and asking again makes a
+new request. What is stored is the session recap and the coaching turns in a transcript, a message
+translation on the message (one at a time), a class update as a message to each family, and an audit
+row for every AI action, including a rating a person gave a draft.
+
+The fifty features added no table. The columns added since the first release are
+`messages.reader_translated` (the reader asked for the translation) and
+`assignments.starter_level` (how far coaching may go on the work).
 
 ## 6. API surface
 
@@ -226,7 +258,7 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `GET /api/tutor/sessions/[id]` | student, teacher, leader | Session and transcript |
 | `POST /api/tutor/sessions/[id]/messages` | student, teacher | Send a message (teacher messages are labelled) |
 | `POST /api/tutor/sessions/[id]/help` | student | Ask for a human |
-| `POST /api/tutor/sessions/[id]/end` | student, teacher | End a session and add the student's recap |
+| `POST /api/tutor/sessions/[id]/end` | student, teacher | End a session, add the student's recap, and take the student's reflection if they wrote one |
 | `POST /api/tutor/sessions/[id]/summary` | teacher, leader | Summarise a study-partner session |
 | `POST /api/teacher/assignments/[id]/report` | teacher | Report on one assignment |
 | `POST /api/teacher/submissions/[id]/feedback/check` | teacher | Check the wording of feedback |
@@ -236,6 +268,56 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `POST /api/teacher/ai/differentiate` | teacher | Differentiate a passage |
 | `POST /api/leader/ai/support-plan` | leader, teacher | Draft a support plan from the factors shown |
 | `POST /api/tutor/sessions/[id]/extend` | teacher | Add time to a session, with a recorded reason |
+| `POST /api/tutor/sessions/[id]/coach` | student | A coaching turn: explain your thinking, say it another way, word help |
+| `POST /api/student/literacy/translate` | student | One AI literacy lesson in the student's language |
+| `POST /api/student/assignments/[id]/starter` | student | A guiding question on one question of an assignment opened to coaching |
+| `PATCH /api/teacher/assignments/[id]/coaching` | teacher | Open or close coaching on an assignment, and set how far it may go |
+| `POST /api/teacher/ai/exit-ticket` | teacher | Draft an exit ticket for a class |
+| `POST /api/teacher/ai/rubric-draft` | teacher | Draft a rubric for a task |
+| `POST /api/teacher/ai/vocabulary-list` | teacher | Draft a bilingual word list |
+| `POST /api/teacher/ai/misconceptions` | teacher | Draft common misconceptions for a topic |
+| `POST /api/teacher/ai/worked-example` | teacher | Draft a worked example |
+| `POST /api/teacher/ai/reading-passage` | teacher | Draft a reading passage with questions |
+| `POST /api/teacher/ai/readability-check` | teacher | Check the reading level of a text |
+| `POST /api/teacher/ai/word-problems` | teacher | Draft word problems in a context |
+| `POST /api/teacher/ai/discussion-questions` | teacher | Draft discussion questions |
+| `POST /api/teacher/assignments/[id]/reteach` | teacher | Draft reteach practice from an assignment's gaps |
+| `POST /api/teacher/assignments/[id]/variant` | teacher | Draft a parallel form of a quiz |
+| `POST /api/teacher/ai/item-check` | teacher | Check the questions of a draft quiz |
+| `POST /api/teacher/assignments/[id]/instructions` | teacher | Rewrite an assignment's instructions in plain language |
+| `POST /api/teacher/assignments/[id]/student-rubric` | teacher | Rewrite a rubric for students |
+| `POST /api/teacher/assignments/[id]/ai-use` | teacher | Summarise a class's AI-use statements on an assignment |
+| `POST /api/teacher/submissions/[id]/score-suggestion` | teacher | Suggest a score for one short answer the teacher judges |
+| `POST /api/teacher/classes/[id]/conference-points` | teacher | Draft conference talking points for one student |
+| `POST /api/teacher/classes/[id]/report-comment` | teacher | Draft a report comment for one student |
+| `POST /api/teacher/ai/space-problems` | teacher | Draft reference problems for a study-partner space |
+| `POST /api/teacher/ai/space-instructions` | teacher | Draft coaching instructions for a space |
+| `POST /api/teacher/classes/[id]/cover-lesson` | teacher | Draft a cover lesson from the work still due |
+| `POST /api/teacher/classes/[id]/ai-use` | teacher | Describe how a class used the study partner |
+| `POST /api/tutor/sessions/[id]/teacher-reply` | teacher | Draft a teacher message for a live session |
+| `POST /api/teacher/ai/class-update` | teacher | Draft a class update in three languages |
+| `POST /api/teacher/classes/[id]/update` | teacher | Send a reviewed class update to the guardians of a class |
+| `POST /api/messages/[id]/reply-draft` | teacher | Draft a reply to a received message from rough notes |
+| `POST /api/teacher/ai/good-news` | teacher | Draft a good news message from specific facts |
+| `POST /api/forms/ai/draft` | teacher, leader | Draft a form from a description |
+| `POST /api/forms/[id]/summary` | teacher, leader | Summarise a form's written answers |
+| `POST /api/parent/children/[id]/feedback-translation` | parent | Translate approved feedback |
+| `POST /api/parent/forms/[id]/translate` | parent | Translate a form |
+| `POST /api/parent/children/[id]/home-activities` | parent | Suggest activities for home |
+| `POST /api/messages/ai/reply-help` | parent | Draft a reply from the parent's notes |
+| `POST /api/parent/children/[id]/term-progress` | parent | Explain the term so far |
+| `POST /api/parent/ai-talk-guide` | parent | Draft conversation starters about AI |
+| `POST /api/messages/summary` | parent, teacher | Summarise the caller's recent messages |
+| `POST /api/leader/ai/ew-briefing` | leader | Draft an early-warning briefing from counts |
+| `POST /api/leader/ai/equity-questions` | leader | Draft equity review questions from counts |
+| `POST /api/leader/ai/ai-use-report` | leader | Draft an AI use report for the board |
+| `POST /api/leader/ai/staff-briefing` | leader | Draft a five-minute staff briefing |
+| `POST /api/leader/ai/safety-patterns` | leader | Describe patterns in 30 days of safety alerts |
+| `POST /api/leader/ai/attendance-outreach` | leader | Draft an attendance outreach plan and first message |
+| `POST /api/leader/ai/intervention-review` | leader | Draft a review of whether a support plan is working |
+| `POST /api/leader/ai/tool-family-summary` | leader | Draft the family wording of an approved tool |
+| `POST /api/leader/ai/policy-statement` | leader | Rewrite the approved-use statement in plain language |
+| `POST /api/ai/drafts/rate` | any | Rate an AI draft: useful or not useful |
 | `GET /api/teacher/overview` | teacher | Dashboard data |
 | `GET /api/teacher/classes/[id]` | teacher | Roster and assignments |
 | `POST /api/teacher/assignments` | teacher | Create an assignment (draft or published) |
@@ -285,7 +367,8 @@ All routes return JSON. Authentication is by session cookie. Errors use
 ## 7. Internationalisation
 
 - Dictionaries for English (`en`), Spanish (`es`) and Chinese (`zh`) live in
-  `src/lib/i18n/dictionaries`. A user preference (`users.locale`) and a `bp_locale` cookie
+  `src/lib/i18n/dictionaries`. The words of each AI feature area live beside them, one file per
+  area in `src/lib/i18n/features`. A user preference (`users.locale`) and a `bp_locale` cookie
   override the default.
 - Server Components read the locale once per request and pass a dictionary to client components.
 - Message translation is data, not interface: `messages.translated_body` stores the translation next
@@ -315,5 +398,6 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `SESSION_SECRET` | dev fallback | HMAC key for session cookies; required in production |
 | `AI_PROVIDER` | `auto` | `demo`, `claude`, or `auto` |
 | `ANTHROPIC_API_KEY` | unset | Enables the Claude provider in `auto` mode |
+| `AI_RATE_LIMIT_PER_10_MIN` | `60` | AI requests one person may make in ten minutes |
 | `DEMO_MODE` | unset | `1` loads the demo school in production; otherwise a production server starts empty |
 | `NODE_ENV` | `development` | Production requires `SESSION_SECRET` and enables `Secure` cookies over HTTPS |

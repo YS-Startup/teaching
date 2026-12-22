@@ -10,6 +10,9 @@ import type { SessionView } from "@/lib/services/tutor";
 
 const POLL_MS = 15_000;
 
+/** The coaching turns a student can ask for while a session is open. */
+type CoachPanel = "self_explain" | "word_help";
+
 /**
  * The student side of a tutor session. The conversation is a log that
  * screen readers announce politely; new messages arrive from the server
@@ -21,6 +24,10 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<CoachPanel | null>(null);
+  const [coachText, setCoachText] = useState("");
+  const [reflecting, setReflecting] = useState(false);
+  const [reflection, setReflection] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const active = session.status === "active";
 
@@ -78,9 +85,35 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
     if (!ok) setInput(text);
   }
 
+  /** A coaching turn. The reply arrives in the transcript, like any other turn. */
+  async function askCoach(mode: CoachPanel | "rephrase") {
+    const ok = await post(`/api/tutor/sessions/${session.id}/coach`, { mode, text: coachText });
+    if (!ok) return;
+    setPanel(null);
+    setCoachText("");
+    setStarted(true);
+  }
+
   // Stay on the page: the ended session shows the recap of what the student did.
-  async function end() {
-    await post(`/api/tutor/sessions/${session.id}/end`);
+  // After some work, the student may write one sentence about what they learned first.
+  async function end(withReflection?: string) {
+    const ok = await post(
+      `/api/tutor/sessions/${session.id}/end`,
+      withReflection === undefined ? undefined : { reflection: withReflection },
+    );
+    if (ok) {
+      setReflecting(false);
+      setReflection("");
+    }
+  }
+
+  function requestEnd() {
+    const studentMessages = session.messages.filter((message) => message.role === "student").length;
+    if (studentMessages >= 2 && !reflecting) {
+      setReflecting(true);
+      return;
+    }
+    void end();
   }
 
   return (
@@ -122,7 +155,98 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
         </Banner>
       ) : null}
 
-      {active ? (
+      {active && !reflecting ? (
+        <div className="mt-4 space-y-2">
+          <p className="text-sm text-ink-2">{t("coach.note")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setPanel(panel === "self_explain" ? null : "self_explain")}
+              disabled={busy}
+              aria-expanded={panel === "self_explain"}
+            >
+              {t("coach.selfExplain")}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void askCoach("rephrase")} disabled={busy}>
+              {t("coach.rephrase")}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setPanel(panel === "word_help" ? null : "word_help")}
+              disabled={busy}
+              aria-expanded={panel === "word_help"}
+            >
+              {t("coach.wordHelp")}
+            </Button>
+          </div>
+          {panel ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void askCoach(panel);
+              }}
+              className="space-y-2 rounded-md border border-line bg-surface p-3"
+            >
+              <label htmlFor="coach-text" className="block text-sm font-medium text-ink">
+                {t(panel === "self_explain" ? "coach.selfExplainLabel" : "coach.wordHelpLabel")}
+              </label>
+              <textarea
+                id="coach-text"
+                rows={2}
+                maxLength={1000}
+                value={coachText}
+                onChange={(event) => setCoachText(event.target.value)}
+                className={inputClasses}
+                disabled={busy}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={busy || !coachText.trim()} aria-busy={busy}>
+                  {t("coach.ask")}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setPanel(null)} disabled={busy}>
+                  {t("coach.cancel")}
+                </Button>
+              </div>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+
+      {active && reflecting ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void end(reflection);
+          }}
+          className="mt-4 space-y-2 rounded-md border border-line bg-surface p-3"
+        >
+          <label htmlFor="reflection" className="block text-sm font-medium text-ink">
+            {t("coach.reflectionTitle")}
+          </label>
+          <p className="text-sm text-ink-2">{t("coach.reflectionLabel")}</p>
+          <textarea
+            id="reflection"
+            rows={2}
+            maxLength={1000}
+            value={reflection}
+            onChange={(event) => setReflection(event.target.value)}
+            className={inputClasses}
+            disabled={busy}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy || reflection.trim().length < 3} aria-busy={busy}>
+              {t("coach.reflectionSend")}
+            </Button>
+            <Button variant="ghost" onClick={() => void end()} disabled={busy}>
+              {t("coach.reflectionSkip")}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {active && !reflecting ? (
         <form onSubmit={send} className="mt-4 space-y-2">
           <label htmlFor="tutor-message" className="block text-sm font-medium text-ink">
             {t("tutor.placeholder")}
@@ -155,7 +279,7 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
             >
               {t("tutor.askTeacher")}
             </Button>
-            <Button variant="ghost" onClick={end} disabled={busy}>
+            <Button variant="ghost" onClick={requestEnd} disabled={busy}>
               {t("tutor.endSession")}
             </Button>
           </div>

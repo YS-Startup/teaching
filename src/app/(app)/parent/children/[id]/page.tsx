@@ -13,6 +13,9 @@ import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
 import { AbsenceForm } from "./AbsenceForm";
 import { ExplainButton } from "@/components/parent/ExplainButton";
 import { ChildSummary } from "@/components/parent/ChildSummary";
+import { HomeActivities } from "@/components/parent/HomeActivities";
+import { TermProgress } from "@/components/parent/TermProgress";
+import { FeedbackTranslation } from "@/components/parent/FeedbackTranslation";
 import { ConsentSwitch } from "../../ConsentSwitch";
 import { todayISO } from "@/lib/domain/dates";
 
@@ -58,6 +61,11 @@ export default async function ParentChildPage({ params }: { params: Promise<{ id
       </StatGrid>
 
       <ChildSummary studentId={child.child.id} lang={user.locale} />
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <HomeActivities studentId={child.child.id} lang={user.locale} />
+        <TermProgress studentId={child.child.id} lang={user.locale} />
+      </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="attendance-heading">
@@ -130,6 +138,7 @@ export default async function ParentChildPage({ params }: { params: Promise<{ id
                       <p className="text-sm font-medium text-ink">{t("feedback.label")}</p>
                       <p className="mt-1 text-sm text-ink-2">{assignment.feedback}</p>
                       <ExplainButton text={assignment.feedback} />
+                      <FeedbackTranslation assignmentId={assignment.id} studentId={child.child.id} />
                     </div>
                   ) : null}
                 </li>

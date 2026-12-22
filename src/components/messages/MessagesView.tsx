@@ -9,6 +9,11 @@ import { Banner } from "@/components/ui/Banner";
 import { dateTime } from "@/lib/format";
 import { LOCALE_NAMES, LOCALES, type Locale, type Role } from "@/lib/types";
 import { ExplainButton } from "@/components/parent/ExplainButton";
+import { ReplyDraft } from "@/components/ai/ReplyDraft";
+import { GoodNews } from "@/components/ai/GoodNews";
+import { ClassUpdate } from "@/components/ai/ClassUpdate";
+import { ParentReplyHelp } from "@/components/parent/ParentReplyHelp";
+import { ThreadSummary } from "@/components/parent/ThreadSummary";
 import type { Contact, MessageView } from "@/lib/services/messages";
 import type { CheckInFact } from "@/lib/ai/feature-tools";
 import type { DictKey } from "@/lib/i18n/translate";
@@ -19,14 +24,30 @@ interface Viewer {
   locale: Locale;
 }
 
+/** A draft that fills the composer. The sender reads and edits it before sending. */
+export interface ComposerDraft {
+  /** Set to write to someone other than the person already chosen. */
+  recipientId?: string;
+  studentId?: string | null;
+  /** The recipient's name and role, for a person who is not in the composer's own list. */
+  recipientName?: string;
+  recipientRole?: Role;
+  subject: string;
+  body: string;
+  /** The language the draft is written in, when it is not the sender's own. */
+  locale: Locale | null;
+}
+
 function MessageCard({
   message,
   viewer,
   onTranslated,
+  onReply,
 }: {
   message: MessageView;
   viewer: Viewer;
   onTranslated: (id: string, text: string, locale: Locale) => void;
+  onReply: (draft: ComposerDraft) => void;
 }) {
   const { t } = useLanguage();
   const isRecipient = message.recipientId === viewer.id;
@@ -132,6 +153,16 @@ function MessageCard({
         <p className="mt-2 text-xs font-medium text-brand-strong">{t("messages.unread")}</p>
       ) : null}
       {viewer.role === "parent" && isRecipient ? <ExplainButton text={message.body} /> : null}
+      {viewer.role === "teacher" && isRecipient ? (
+        <ReplyDraft
+          messageId={message.id}
+          senderName={message.senderName}
+          senderRole={message.senderRole}
+          subject={message.subject}
+          studentId={message.studentId}
+          onUse={onReply}
+        />
+      ) : null}
     </li>
   );
 }
@@ -141,10 +172,13 @@ export function MessagesView({
   initialMessages,
   contacts,
   viewer,
+  classes = [],
 }: {
   initialMessages: MessageView[];
   contacts: Contact[];
   viewer: Viewer;
+  /** A teacher's own classes, for a class update. */
+  classes?: { id: string; name: string }[];
 }) {
   const { t } = useLanguage();
   const [messages, setMessages] = useState(initialMessages);
@@ -161,6 +195,37 @@ export function MessagesView({
   const [status, setStatus] = useState<string | null>(null);
   const [facts, setFacts] = useState<CheckInFact[]>([]);
   const [draftLocale, setDraftLocale] = useState<Locale | null>(null);
+  // True once a draft made with AI is in the composer, so the sent message says so.
+  const [assisted, setAssisted] = useState(false);
+  // The recipient a draft was made for. A draft made for one family is never sent to another.
+  const [draftFor, setDraftFor] = useState<string | null>(null);
+  // A recipient the composer's own list does not hold, such as a leader a teacher is replying to.
+  const [extraRecipient, setExtraRecipient] = useState<{ key: string; label: string } | null>(null);
+
+  /** Put a draft in the composer. Nothing is sent until the sender presses send. */
+  function fillComposer(draft: ComposerDraft) {
+    let key = recipient;
+    if (draft.recipientId) {
+      key = `${draft.recipientId}|${draft.studentId ?? ""}`;
+      setRecipient(key);
+      const known = contacts.some((contact) => `${contact.id}|${contact.studentId ?? ""}` === key);
+      setExtraRecipient(
+        !known && draft.recipientName
+          ? { key, label: `${draft.recipientName} (${t(`role.${draft.recipientRole ?? "leader"}` as DictKey)})` }
+          : null,
+      );
+    }
+    setDraftFor(key);
+    setSubject(draft.subject);
+    setBody(draft.body);
+    setDraftLocale(draft.locale);
+    setAssisted(true);
+    setFacts([]);
+    setChanges([]);
+    setTranslation(null);
+    setStatus(null);
+    setError(null);
+  }
 
   /** One fact of a check-in draft, in the reader's language. */
   function describeFact(fact: CheckInFact): string {
@@ -263,6 +328,8 @@ export function MessagesView({
       setBody(payload.data.body);
       setFacts(payload.facts ?? []);
       setDraftLocale(selectedContact.locale);
+      setDraftFor(recipient);
+      setAssisted(true);
       setChanges([]);
       setTranslation(null);
     } catch {
@@ -292,7 +359,7 @@ export function MessagesView({
           targetLocale: translation?.locale ?? null,
           // A check-in is written in the family's language, and it is an AI draft until the teacher sends it.
           bodyLocale: draftLocale,
-          aiAssisted: changes.length > 0 || Boolean(translation) || facts.length > 0,
+          aiAssisted: assisted || changes.length > 0 || Boolean(translation) || facts.length > 0,
         }),
       });
       const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
@@ -311,6 +378,9 @@ export function MessagesView({
       setChanges([]);
       setFacts([]);
       setDraftLocale(null);
+      setAssisted(false);
+      setDraftFor(null);
+      setExtraRecipient(null);
       setStatus(t("messages.sent"));
     } catch {
       setError(t("error.generic"));
@@ -325,12 +395,19 @@ export function MessagesView({
         <h2 id="inbox-heading" className="mb-3 text-lg font-semibold text-ink">
           {t("nav.messages")}
         </h2>
+        {viewer.role === "parent" ? <ThreadSummary /> : null}
         {messages.length === 0 ? (
           <EmptyState title={t("common.noItems")} />
         ) : (
           <ul className="space-y-3">
             {messages.map((message) => (
-              <MessageCard key={message.id} message={message} viewer={viewer} onTranslated={applyTranslation} />
+              <MessageCard
+                key={message.id}
+                message={message}
+                viewer={viewer}
+                onTranslated={applyTranslation}
+                onReply={fillComposer}
+              />
             ))}
           </ul>
         )}
@@ -345,19 +422,26 @@ export function MessagesView({
                 id="recipient"
                 value={recipient}
                 onChange={(event) => {
-                  setRecipient(event.target.value);
-                  // A check-in draft was written from the previous family's record:
-                  // it must not be sent to this one, so it is cleared with its facts and language.
-                  if (facts.length > 0) {
+                  const next = event.target.value;
+                  setRecipient(next);
+                  // A draft was written from the previous family's record or for the previous
+                  // recipient: it must not be sent to this one, so it is cleared with its facts and language.
+                  if (facts.length > 0 || (draftFor !== null && draftFor !== next)) {
                     setSubject("");
                     setBody("");
+                    setTranslation(null);
+                    setChanges([]);
                   }
                   setFacts([]);
                   setDraftLocale(null);
+                  setAssisted(false);
+                  setDraftFor(null);
+                  setExtraRecipient(null);
                 }}
                 disabled={busy}
                 className={inputClasses}
               >
+                {extraRecipient ? <option value={extraRecipient.key}>{extraRecipient.label}</option> : null}
                 {contacts.map((contact) => (
                   <option key={`${contact.id}|${contact.studentId ?? ""}`} value={`${contact.id}|${contact.studentId ?? ""}`}>
                     {contact.name} ({t(`role.${contact.role}` as DictKey)})
@@ -386,6 +470,21 @@ export function MessagesView({
                 <Button variant="secondary" size="sm" onClick={() => void draftCheckIn()} disabled={busy || !canCheckIn}>
                   {t("ai.checkIn")}
                 </Button>
+              ) : null}
+              {viewer.role === "teacher" && selectedContact?.studentId ? (
+                <GoodNews
+                  studentId={selectedContact.studentId}
+                  recipientId={selectedContact.id}
+                  onUse={fillComposer}
+                />
+              ) : null}
+              {viewer.role === "parent" && selectedContact ? (
+                <ParentReplyHelp
+                  recipientLocale={selectedContact.locale}
+                  recipientId={selectedContact.id}
+                  studentId={selectedContact.studentId}
+                  onUse={fillComposer}
+                />
               ) : null}
               <Button variant="secondary" size="sm" onClick={() => callAi("improve")} disabled={busy || !body.trim()}>
                 {t("messages.improve")}
@@ -456,6 +555,8 @@ export function MessagesView({
                 </button>
               </div>
             ) : null}
+
+            {viewer.role === "teacher" && classes.length > 0 ? <ClassUpdate classes={classes} /> : null}
 
             <Button type="submit" disabled={busy || !body.trim() || !recipient}>
               {t("common.send")}

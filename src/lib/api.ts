@@ -33,6 +33,8 @@ export function handleError(error: unknown): Response {
       case "space_inactive":
       case "not_enrolled":
         return jsonError(code, message, 403);
+      case "rate_limited":
+        return jsonError(code, message, 429);
       default:
         return jsonError(code, message, 400);
     }

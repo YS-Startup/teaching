@@ -1,4 +1,5 @@
 import type { SpaceGuardrails, SpaceProblem } from "@/lib/types";
+import type { CoachMode } from "../guardrails";
 import type { ScaffoldLevel } from "../scaffold";
 import type { ToolName } from "../tools";
 
@@ -18,6 +19,10 @@ export interface TutorReplyInput {
   guardrails: SpaceGuardrails;
   topic: string;
   studentFirstName: string;
+  /** Set on a coaching turn; an ordinary study-partner turn has none. */
+  mode?: CoachMode;
+  /** A hint the teacher has allowed a coaching turn to give. */
+  hint?: string | null;
 }
 
 /**

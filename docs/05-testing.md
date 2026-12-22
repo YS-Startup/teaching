@@ -40,6 +40,9 @@ Playwright uses the Chromium build already installed on this machine (revision 1
 | `demo-provider.test.ts` | Deterministic tutor replies per ladder state; each teacher tool returns the expected shape. |
 | `tools.test.ts` | Feedback drafts follow the rubric and the strengths-first structure; translation and plain-language output shape. |
 | `calendar.test.ts` | iCalendar output: text escaping, line folding (including multi-byte text), all-day end dates, wall-time-to-UTC conversion across daylight-saving changes, fallback for an unknown time zone. |
+| `feature-registry.test.ts` | Every AI feature: its name, instruction and schema; the offline answer to the sample input fits the schema and passes the validator; the validator turns away a wrong shape, including an extra key; every feature has a label and a one-line description in all three languages. |
+| `features-<area>.test.ts` | The offline answers and the validators of one area: planning, assessment, classroom, family, parent, leader, student. |
+| `ai-route.test.ts` | The AI route helper: session and role, method, body and route parameters, domain errors, and the per-person request limit. |
 
 ## 4. Integration tests (`src/tests/integration`)
 
@@ -58,6 +61,10 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `governance.test.ts` | Only a leader can add or change an approved tool, and families never see its notes; a leader or teacher can record an early-warning review with a reason, but not for an on-track student; the latest review appears with the flag and in the overview counts. |
 | `ai-use.test.ts` | The AI-use statement is stored with a submission, limited to 500 characters counted in code points, hidden before the work is turned in, and visible to the teacher and the linked parent. |
 | `handoff.test.ts` | A teacher gets the hand-off for their own class and not for another teacher's; the payload carries no risk, attendance, behaviour, grade, contact or answer-key data. |
+| `ai-features.test.ts` | The first ten AI features: who is turned away, what the draft says, the audit row, and that nothing is saved. |
+| `ai-features-with-claude.test.ts` | What happens to a model's draft when the rules would not accept it as it stands. |
+| `tutor-second-look.test.ts` | The model's second look at a student message, at the time limit too, and the recap fallback. |
+| `ai-<area>.test.ts` | The routes of one area (planning, assessment, classroom, family, parent, leader, student): who is turned away, what the provider is sent, the draft, the audit row, and that nothing was saved or sent. For the student area: the coaching turns and the stuck starter with a stand-in provider. |
 
 ## 5. End-to-end tests (`e2e`)
 
@@ -72,6 +79,7 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `forms.spec.ts` | A parent signs a permission slip and the leader sees the signature and the CSV export; a response is refused until every required answer and the attestation are given; a teacher publishes a class form and closes it again; another family's form is not found. |
 | `responsive.spec.ts` | At 320×568, 390×844, 768×1024 and 1280×800: no horizontal page scroll, navigation reachable, primary content visible, tables rendered as cards on phones. Also the tab bar and its "More" sheet, the sidebar at desktop, the tab row at tablet, the current-page marker, and the skip link by keyboard. |
 | `accessibility.spec.ts` | axe-core scan of each main page per role (WCAG 2.2 A and AA rules), plus skip link, one `h1`, labelled controls. |
+| `ai-features.spec.ts` | One or two flows for each area of the fifty features: a draft reaches the page, is labelled as AI, and does nothing until a person acts. |
 
 E2E runs with one worker so that tests share a seeded database in a predictable order. Tests create
 their own records (for example a new assignment) rather than depending on another test's changes. The database

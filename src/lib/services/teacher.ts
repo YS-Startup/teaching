@@ -306,6 +306,8 @@ export interface ClassAssignmentView {
   status: AssignmentStatus;
   questionCount: number;
   aiGenerated: boolean;
+  /** How far coaching may go on this work: 0 off, 1 a guiding question, 2 the question and its own hint. */
+  starterLevel: number;
   assigned: number;
   submitted: number;
   graded: number;
@@ -351,7 +353,7 @@ export function getClassDetail(teacherId: string, classId: string): ClassDetail 
 
   const assignments = db
     .prepare(
-      `SELECT a.id, a.title, a.due_date, a.status, a.questions_json, a.ai_generated,
+      `SELECT a.id, a.title, a.due_date, a.status, a.questions_json, a.ai_generated, a.starter_level,
               (SELECT COUNT(*) FROM submissions s WHERE s.assignment_id = a.id) AS assigned,
               (SELECT COUNT(*) FROM submissions s WHERE s.assignment_id = a.id AND s.status != 'assigned') AS submitted,
               (SELECT COUNT(*) FROM submissions s WHERE s.assignment_id = a.id AND s.status = 'graded') AS graded
@@ -364,6 +366,7 @@ export function getClassDetail(teacherId: string, classId: string): ClassDetail 
     status: AssignmentStatus;
     questions_json: string;
     ai_generated: number;
+    starter_level: number;
     assigned: number;
     submitted: number;
     graded: number;
@@ -386,6 +389,7 @@ export function getClassDetail(teacherId: string, classId: string): ClassDetail 
       status: row.status,
       questionCount: (JSON.parse(row.questions_json) as Question[]).length,
       aiGenerated: row.ai_generated === 1,
+      starterLevel: row.starter_level,
       assigned: row.assigned,
       submitted: row.submitted,
       graded: row.graded,

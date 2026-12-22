@@ -11,6 +11,10 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AiLabel } from "@/components/ui/Card";
 import { AddToCalendarLink } from "@/components/calendar/CalendarLinks";
 import { AssignmentReport } from "@/components/ai/AssignmentReport";
+import { AssignmentStudio } from "@/components/ai/AssignmentStudio";
+import { StudentStudio } from "@/components/ai/StudentStudio";
+import { ClassAiUse } from "@/components/ai/ClassAiUse";
+import { StarterLevel } from "@/components/ai/StarterLevel";
 import type { ClassAssignmentView, ClassStudentView } from "@/lib/services/teacher";
 
 export default async function TeacherClassPage({ params }: { params: Promise<{ id: string }> }) {
@@ -77,6 +81,16 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
     },
     { key: "graded", header: t("status.graded"), render: (row) => String(row.graded), align: "right" },
     {
+      key: "coaching",
+      header: t("starter.teacher.label"),
+      render: (row) =>
+        row.status === "published" ? (
+          <StarterLevel key={`${row.id}:${row.starterLevel}`} assignmentId={row.id} level={row.starterLevel} />
+        ) : (
+          <span className="text-ink-2">–</span>
+        ),
+    },
+    {
       key: "calendar",
       header: t("calendar.add"),
       render: (row) =>
@@ -123,6 +137,10 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
             rowKey={(row) => row.id}
             empty={<EmptyState title={t("common.noItems")} />}
           />
+          <StudentStudio
+            classId={detail.class.id}
+            students={detail.students.map((student) => ({ id: student.id, name: student.name }))}
+          />
         </Card>
       </section>
 
@@ -136,6 +154,7 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
               </Link>
             }
           />
+          <p className="mb-3 text-sm text-ink-2">{t("starter.teacher.hint")}</p>
           <DataTable
             caption={t("teacher.assignments")}
             columns={assignmentColumns}
@@ -147,6 +166,17 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
             assignments={detail.assignments.map((assignment) => ({
               id: assignment.id,
               title: assignment.title,
+              submitted: assignment.submitted,
+              assigned: assignment.assigned,
+            }))}
+          />
+          <AssignmentStudio
+            classId={detail.class.id}
+            className={detail.class.name}
+            assignments={detail.assignments.map((assignment) => ({
+              id: assignment.id,
+              title: assignment.title,
+              status: assignment.status,
               submitted: assignment.submitted,
               assigned: assignment.assigned,
             }))}
@@ -179,6 +209,7 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
               ))}
             </ul>
           )}
+          <ClassAiUse classId={detail.class.id} />
         </Card>
       </section>
     </>

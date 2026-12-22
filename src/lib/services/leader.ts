@@ -359,9 +359,13 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
   weeks.reverse();
 
   // Equity: program groups from student_groups, plus all students.
+  // student_groups has no school column of its own: the group is the school's through the student.
   const groupRows = db
-    .prepare("SELECT DISTINCT group_name FROM student_groups ORDER BY group_name")
-    .all() as unknown as { group_name: string }[];
+    .prepare(
+      `SELECT DISTINCT sg.group_name FROM student_groups sg JOIN users u ON u.id = sg.student_id
+       WHERE u.school_id = ? ORDER BY sg.group_name`,
+    )
+    .all(schoolId) as unknown as { group_name: string }[];
   const byId = new Map(signals.map((signal) => [signal.studentId, signal]));
   // Group membership is counted here only so a leader can see whether "no
   // action" decisions fall unevenly. It is never an input to a flag or a decision.
@@ -379,8 +383,11 @@ export function getLeaderOverview(schoolId: string): LeaderOverview {
     },
     ...groupRows.map((group) => {
       const members = db
-        .prepare("SELECT student_id FROM student_groups WHERE group_name = ?")
-        .all(group.group_name) as unknown as { student_id: string }[];
+        .prepare(
+          `SELECT sg.student_id FROM student_groups sg JOIN users u ON u.id = sg.student_id
+           WHERE sg.group_name = ? AND u.school_id = ?`,
+        )
+        .all(group.group_name, schoolId) as unknown as { student_id: string }[];
       const memberSignals = members.map((member) => byId.get(member.student_id)).filter(Boolean) as StudentSignals[];
       const days = memberSignals.reduce((sum, item) => sum + item.attendance.total, 0);
       const attended = memberSignals.reduce(

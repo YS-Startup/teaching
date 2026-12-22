@@ -7,14 +7,18 @@ import { Button, inputClasses } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { Field, describedBy } from "@/components/ui/Field";
 import { AI_USE_NOTE_MAX, type Question } from "@/lib/types";
+import { StuckStarter } from "@/components/student/StuckStarter";
 
 /** Answer the questions and turn the work in once. */
 export function AssignmentForm({
   assignmentId,
   questions,
+  coaching = 0,
 }: {
   assignmentId: string;
   questions: Question[];
+  /** How far coaching may go on this work: 0 off, 1 a guiding question, 2 a question and its hint. */
+  coaching?: number;
 }) {
   const { t } = useLanguage();
   const router = useRouter();
@@ -93,6 +97,7 @@ export function AssignmentForm({
               />
             </div>
           )}
+          {coaching > 0 ? <StuckStarter assignmentId={assignmentId} questionId={question.id} /> : null}
         </fieldset>
       ))}
       <Field

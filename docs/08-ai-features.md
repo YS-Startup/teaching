@@ -4,6 +4,10 @@
 **Status:** all ten are designed and built. This document says what each one does, what is sent to a
 model, what a person decides, and what each one is not.
 
+Fifty more features were added the same day and are described in [09-fifty-ai-features.md](./09-fifty-ai-features.md).
+The platform changes they rest on (one file per feature, services by area, `aiRoute`, exact validators) are
+listed in that document's §6.
+
 The ten are new. The product already had the study partner and seven drafting tools (lesson plan, quiz,
 feedback draft, message clarity, translation, plain-language explanation, announcement); those are
 described in [02-prd.md](./02-prd.md) and [03-architecture.md](./03-architecture.md) and are not counted

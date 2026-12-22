@@ -2,6 +2,7 @@ import { requirePageUser } from "@/lib/auth/server";
 import { getPageContext } from "@/lib/page-context";
 import { getSchool } from "@/lib/services/school";
 import { listAuditLog, type AuditView } from "@/lib/services/leader";
+import { AUDIT_FEATURES } from "@/lib/ai/directory";
 import { listApprovedTools } from "@/lib/services/governance";
 import { dateTime } from "@/lib/format";
 import type { DictKey } from "@/lib/i18n/translate";
@@ -11,26 +12,6 @@ import { Field } from "@/components/ui/Field";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { PolicyForm } from "./PolicyForm";
 import { ApprovedTools } from "./ApprovedTools";
-
-const FEATURES = [
-  "tutor",
-  "lesson_plan",
-  "quiz",
-  "feedback",
-  "improve_message",
-  "translate",
-  "explain",
-  "announcement",
-  "session_summary",
-  "assignment_report",
-  "feedback_check",
-  "check_in",
-  "child_summary",
-  "differentiate",
-  "support_plan",
-  "session_recap",
-  "policy",
-];
 
 export default async function LeaderGovernancePage({
   searchParams,
@@ -103,7 +84,7 @@ export default async function LeaderGovernancePage({
             <Field label={t("leader.auditFeature")} htmlFor="filter-feature">
               <select id="filter-feature" name="feature" defaultValue={params.feature ?? ""} className={inputClasses}>
                 <option value="">{t("leader.allFeatures")}</option>
-                {FEATURES.map((feature) => (
+                {AUDIT_FEATURES.map((feature) => (
                   <option key={feature} value={feature}>
                     {t(`feature.${feature}` as DictKey)}
                   </option>

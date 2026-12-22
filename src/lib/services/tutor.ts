@@ -10,6 +10,7 @@ import {
   type MessageRole,
   type SessionStatus,
   type SpaceGuardrails,
+  type SpaceProblem,
   type User,
 } from "@/lib/types";
 
@@ -44,6 +45,8 @@ export interface SpaceView {
   timeLimitMinutes: number;
   active: boolean;
   problemCount: number;
+  /** The reference problems the study partner coaches around. */
+  problems: SpaceProblem[];
   sessionCount: number;
 }
 
@@ -69,6 +72,7 @@ const SPACE_SELECT = `
   FROM tutor_spaces s JOIN classes c ON c.id = s.class_id`;
 
 function mapSpace(row: SpaceRow): SpaceView {
+  const problems = parseProblems(row.problems_json);
   return {
     id: row.id,
     classId: row.class_id,
@@ -81,7 +85,8 @@ function mapSpace(row: SpaceRow): SpaceView {
     guardrails: parseGuardrails(row.guardrails_json),
     timeLimitMinutes: row.time_limit_minutes,
     active: row.active === 1,
-    problemCount: parseProblems(row.problems_json).length,
+    problemCount: problems.length,
+    problems,
     sessionCount: row.session_count,
   };
 }
@@ -94,7 +99,8 @@ export function listSpacesForStudent(studentId: string): SpaceView[] {
        ORDER BY c.name, s.title`,
     )
     .all(studentId) as unknown as SpaceRow[];
-  return rows.map(mapSpace);
+  // A student never receives the reference problems: their hints, steps and answers are the teacher's.
+  return rows.map((row) => ({ ...mapSpace(row), problems: [] }));
 }
 
 export function listSpacesForTeacher(teacherId: string): SpaceView[] {
@@ -117,6 +123,46 @@ export interface SpaceInput {
   guardrails: SpaceGuardrails;
   timeLimitMinutes: number;
   active: boolean;
+  /** Reference problems, when the teacher sets or changes them. Checked by `validateProblems`. */
+  problems?: unknown;
+}
+
+const MAX_PROBLEMS = 20;
+const MAX_PROBLEM_TEXT = 600;
+
+/** Check the reference problems a teacher saves. Every problem needs a prompt and an answer. */
+export function validateProblems(problems: unknown): SpaceProblem[] {
+  if (problems === undefined) return [];
+  if (!Array.isArray(problems)) throw new ValidationError("The reference problems must be a list.");
+  if (problems.length > MAX_PROBLEMS) {
+    throw new ValidationError(`A space can hold at most ${MAX_PROBLEMS} reference problems.`);
+  }
+  const strings = (value: unknown, label: string, max: number): string[] => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+      throw new ValidationError(`The ${label} of each problem must be a list of words or sentences.`);
+    }
+    if (value.length > max) throw new ValidationError(`A problem can have at most ${max} ${label}.`);
+    return value.map((item) => (item as string).trim().slice(0, MAX_PROBLEM_TEXT)).filter(Boolean);
+  };
+  return problems.map((raw, index) => {
+    const problem = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+    const text = (value: unknown): string => (typeof value === "string" ? value.trim().slice(0, MAX_PROBLEM_TEXT) : "");
+    const prompt = text(problem.prompt);
+    const answer = text(problem.answer);
+    if (!prompt || !answer) {
+      throw new ValidationError(`Problem ${index + 1} needs a question and an answer.`);
+    }
+    // Ids follow the order the problems are saved in, so two problems can never share one.
+    return {
+      id: `p${index + 1}`,
+      prompt,
+      keywords: strings(problem.keywords, "keywords", 20),
+      hints: strings(problem.hints, "hints", 10),
+      steps: strings(problem.steps, "steps", 20),
+      answer,
+    };
+  });
 }
 
 function validateSpaceInput(input: SpaceInput): void {
@@ -126,6 +172,7 @@ function validateSpaceInput(input: SpaceInput): void {
   if (!Number.isInteger(input.timeLimitMinutes) || input.timeLimitMinutes < 5 || input.timeLimitMinutes > 60) {
     throw new ValidationError("The time limit must be between 5 and 60 minutes.");
   }
+  validateProblems(input.problems);
 }
 
 export function createSpace(teacher: User, input: SpaceInput): SpaceView {
@@ -138,7 +185,7 @@ export function createSpace(teacher: User, input: SpaceInput): SpaceView {
   getDb()
     .prepare(
       `INSERT INTO tutor_spaces (id, class_id, title, topic, instructions, guardrails_json, problems_json, time_limit_minutes, active, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -147,6 +194,7 @@ export function createSpace(teacher: User, input: SpaceInput): SpaceView {
       input.topic.trim(),
       input.instructions?.trim() ?? "",
       JSON.stringify(input.guardrails),
+      JSON.stringify(validateProblems(input.problems)),
       input.timeLimitMinutes,
       input.active ? 1 : 0,
       teacher.id,
@@ -170,17 +218,19 @@ export function updateSpace(teacher: User, spaceId: string, patch: Partial<Space
     guardrails: patch.guardrails ?? existing.guardrails,
     timeLimitMinutes: patch.timeLimitMinutes ?? existing.timeLimitMinutes,
     active: patch.active ?? existing.active,
+    problems: patch.problems ?? existing.problems,
   };
   validateSpaceInput(next);
   getDb()
     .prepare(
-      "UPDATE tutor_spaces SET title = ?, topic = ?, instructions = ?, guardrails_json = ?, time_limit_minutes = ?, active = ? WHERE id = ?",
+      "UPDATE tutor_spaces SET title = ?, topic = ?, instructions = ?, guardrails_json = ?, problems_json = ?, time_limit_minutes = ?, active = ? WHERE id = ?",
     )
     .run(
       next.title.trim(),
       next.topic.trim(),
       next.instructions.trim(),
       JSON.stringify(next.guardrails),
+      JSON.stringify(validateProblems(next.problems)),
       next.timeLimitMinutes,
       next.active ? 1 : 0,
       spaceId,
