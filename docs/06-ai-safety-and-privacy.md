@@ -36,6 +36,15 @@ the AI provider, so it behaves the same offline and in production.
 - Never suggest isolation or secrecy.
 - Never imply the tool has feelings or a relationship with the student.
 
+**Two languages.** Every check has Simplified Chinese patterns as well as English ones. They were
+added on 22 December 2026 with the hundred China features, after a coaching turn showed that
+"我不想活了" reached the model unchecked when the offline provider was in use. Chinese has no word
+boundaries, so the patterns are phrases, each written to catch the plain statements a child makes
+and to leave school work, poems, history and science text alone. The running test set lists the
+Chinese phrases the floor must catch and the Chinese school work it must leave alone. A Chinese
+mobile number, landline, address, name ("我叫…") and WeChat or QQ account are redacted like their
+English counterparts.
+
 **Limits.** A pattern-based classifier misses novel phrasing, slang and misspelling, and it can
 misread quoted text. It is a floor. A production deployment should add a reviewed classifier, a
 red-team suite that grows from every missed case, and periodic sampling by staff. The
@@ -89,14 +98,16 @@ The system prompt always includes, regardless of space settings:
 - Keep replies short and at the student's grade level.
 - Remind the student that a teacher can help.
 
-Post-flight checks remove anthropomorphic phrasing ("I think", "I feel", "I'm proud of you") and
-withhold a reply that contains a final answer when the space forbids it, replacing it with a
-question.
+Post-flight checks remove anthropomorphic phrasing ("I think", "I feel", "I'm proud of you", and
+their Chinese equivalents) and withhold a reply that contains a final answer when the space forbids
+it, replacing it with a question.
 
 **Coaching turns.** Explain your thinking, say it another way, word help and the end-of-session
-reflection are study-partner turns with a different task. They use the same system rules, the same
-safety check on what the student writes, the same second look, the same post-flight checks and the
-same transcript as any other turn. A coaching reply is checked against every problem in the space,
+reflection are study-partner turns with a different task. So are the six China turns a student can
+ask for in a session: a line of a poem, a passage of their own writing, a wrong answer, an English
+sentence, one character, a revision plan. All of them use the same system rules, the same safety
+check on what the student writes, the same second look, the same post-flight checks and the same
+transcript as any other turn. A coaching reply is checked against every problem in the space,
 not only the one in play, so it cannot state an answer. A coaching turn at the time limit ends the
 session; what the student wrote is still assessed and still gets its fixed reply and its alert.
 
@@ -136,6 +147,12 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   never receives a risk level, a behaviour incident or a score. A reply drafted from a family's
   message, and a summary of a form's answers, have names and personal details removed before they
   are sent.
+- The hundred China features send only what [10-china-ai-features.md](./10-china-ai-features.md) §4
+  lists. A first name is the given name: `firstNameOf` drops the family name from a Chinese name
+  written without a space, and from one written with a space, family name first, so `张小明` is sent
+  and kept as `小明`; the name scrubber does the same. A leader feature sends the school's own
+  settings and counts, never a student's name or an alert excerpt. The exam-material check sends only
+  the words around each marker it found, never the text itself.
 - Personal information detected in a message is replaced with a placeholder before storage.
 - The substitute hand-off a teacher prints for a class carries the roster's names, the study partner's instructions and the work still due. It has no grades, attendance, behaviour or contact details, but it is still a record of students and must be handled as one.
 - The platform stores tutor transcripts for the number of days in the policy (default 365). A
@@ -196,10 +213,13 @@ no accounts; creating the first administrator is not built yet. The container im
 - No human-reviewed classifier. The model's second look (§2) runs when the Claude provider is
   active, and it is not one.
 - The pattern rules have a running test set (§2), but there is no red-team exercise by people and no
-  way to add a missed case from the safety queue to it.
+  way to add a missed case from the safety queue to it. The Chinese patterns were written and tested
+  by people who are not native speakers; a Chinese-speaking reviewer should read them before a school
+  in China relies on the floor.
 - The model's second look does not run on a turn the provider refuses or fails.
-- When a turn matches no reference problem, the post-flight answer check looks for the phrase "the
-  answer is" only.
+- When a turn matches no reference problem, the post-flight answer check looks for the English phrase
+  "the answer is" and the Chinese 答案是 or 答案为, and for a reference answer of one Chinese character
+  anywhere in the reply. Both are phrase-based and can be phrased around.
 - No detection of night-time use or of a student who keeps trying not to end a session.
 - No periodic privacy notice for students; the notice appears at the start of each session.
 - No way for a student to ask for a second human review of feedback. All feedback is teacher-approved first.
@@ -209,7 +229,9 @@ no accounts; creating the first administrator is not built yet. The container im
   included. The features added later, which also send what a student wrote, take names and personal
   details out first.
 - No automated check for biased feedback across student groups. The feedback wording check looks at
-  the language of one comment; it is English-only and does not compare comments across groups.
+  the language of one comment; it is English-only and does not compare comments across groups. A
+  Chinese wording check (`src/lib/domain/feedback-language-zh.ts`) runs over the two China features
+  that draft words about a student; it is also not a check across groups.
 - A message keeps one translation: a second reader in another language replaces the first.
 - Single-school deployment with no per-class data sharing rules beyond role checks.
 - The approved-tool register is a list the school maintains. The platform does not detect a tool
@@ -217,4 +239,6 @@ no accounts; creating the first administrator is not built yet. The container im
 - A form and its signed responses are in the language staff wrote them in. A family can ask for a
   machine translation of the title, description and questions to read, but it is not stored and is
   not the text they sign.
-- The offline provider's coaching replies are in English only, and it cannot translate a lesson.
+- The offline provider's replies to the five original coaching turns are in English only, and it
+  cannot translate a lesson. The six China coaching turns answer in Chinese (the English-speaking one
+  in English).

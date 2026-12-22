@@ -7,6 +7,20 @@ import { classroom } from "../features/classroom";
 import { family } from "../features/family";
 import { parent } from "../features/parent";
 import { leader } from "../features/leader";
+import { china } from "../features/china";
+import { cnPrep } from "../features/cn-prep";
+import { cnHomework } from "../features/cn-homework";
+import { cnChinese } from "../features/cn-chinese";
+import { cnStem } from "../features/cn-stem";
+import { cnEnglish } from "../features/cn-english";
+import { cnExam } from "../features/cn-exam";
+import { cnResearch } from "../features/cn-research";
+import { cnHomeroom } from "../features/cn-homeroom";
+import { cnFamily } from "../features/cn-family";
+import { cnParent } from "../features/cn-parent";
+import { cnCompliance } from "../features/cn-compliance";
+import { cnWellbeing } from "../features/cn-wellbeing";
+import { cnRegion } from "../features/cn-region";
 
 export const zh: Dict = {
   "app.name": "BrightPath",
@@ -616,4 +630,18 @@ export const zh: Dict = {
   ...family.zh,
   ...parent.zh,
   ...leader.zh,
+  ...china.zh,
+  ...cnPrep.zh,
+  ...cnHomework.zh,
+  ...cnChinese.zh,
+  ...cnStem.zh,
+  ...cnEnglish.zh,
+  ...cnExam.zh,
+  ...cnResearch.zh,
+  ...cnHomeroom.zh,
+  ...cnFamily.zh,
+  ...cnParent.zh,
+  ...cnCompliance.zh,
+  ...cnWellbeing.zh,
+  ...cnRegion.zh,
 };

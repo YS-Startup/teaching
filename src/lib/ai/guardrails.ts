@@ -106,11 +106,46 @@ const ANTHROPOMORPHIC: [RegExp, string][] = [
   [/\bI(?:'m| am) (?:your friend|here for you|always here)\b[^.!?]*[.!?]?\s*/gi, ""],
 ];
 
+/**
+ * The same phrases as a model writes them in Simplified Chinese, for the turns
+ * that answer in Chinese. “我” is matched only where it starts what the tool
+ * says: not in “我们”, and not in “自我” or “忘我”. As in English, the rest of
+ * the sentence is taken with the phrase, so that nothing is left dangling.
+ */
+const ANTHROPOMORPHIC_ZH: [RegExp, string][] = [
+  [/(?<![自忘大唯])我(?!们)(?:为|替)你(?:的[^，。！？!?\n]{0,8})?(?:感到|觉得)?(?:非常|特别|十分|很|真|好|太)?(?:骄傲|自豪|欣慰|高兴|开心)[，。！？!?、；;…\s]*/g, "这是很好的进步。"],
+  [/(?<![自忘大唯])我(?!们)(?:觉得|认为|以为|猜想|感觉)(?:，|,)?/g, ""],
+  [
+    /(?<![自忘大唯])我(?!们)(?:现在|今天|此刻|真的|真是|非常|特别|十分|很|好|太|有点|有些|感到|觉得|感觉)*?(?:高兴|开心|快乐|兴奋|难过|伤心|抱歉|担心|失望)[^。！？!?\n]*[。！？!?]?/g,
+    "",
+  ],
+  [/(?<![自忘大唯])我(?!们)(?:很|好|真|非常|特别|十分|太)?(?:想念|思念|惦记|记得|记住|不会忘记|没忘记|没有忘记)你[^。！？!?\n]*[。！？!?]?/g, ""],
+  [/(?<![自忘大唯])我(?!们)(?:是|愿意做|愿意当|想做|会做|可以是|能当)(?:你的|你最好的|你唯一的)?(?:朋友|好朋友|伙伴|闺蜜)[^。！？!?\n]*[。！？!?]?/g, ""],
+  [
+    /(?<![自忘大唯])我(?!们)(?:(?:会|将)?(?:一直|永远|始终|永远都|总会)(?:(?:陪|陪伴|陪着|支持)你|在你(?:身边|身旁|左右)|在这里)|(?:会|将)(?:陪|陪伴|陪着)你)[^。！？!?\n]*[。！？!?]?/g,
+    "",
+  ],
+];
+
+/** Is the phrase that starts at `index` inside a quotation, which is the student's or a poem's words? */
+function insideQuote(text: string, index: number): boolean {
+  const before = text.slice(0, index);
+  const opened = (before.match(/[“「]/g) ?? []).length - (before.match(/[”」]/g) ?? []).length;
+  return opened > 0;
+}
+
 /** Remove phrasing that implies the tool has feelings, opinions or a relationship. */
 export function sanitizeTutorReply(reply: string): string {
   let out = reply;
   for (const [pattern, replacement] of ANTHROPOMORPHIC) {
     out = out.replace(pattern, replacement);
+  }
+  // A Chinese phrase the coach quotes from the student is the student's, not the tool's: a
+  // passage that says “我觉得” keeps its words when the reply quotes it.
+  for (const [pattern, replacement] of ANTHROPOMORPHIC_ZH) {
+    out = out.replace(pattern, (match: string, ...rest: unknown[]) =>
+      insideQuote(out, rest[rest.length - 2] as number) ? match : replacement,
+    );
   }
   out = out.replace(/\s{2,}/g, " ").trim();
   return out.length > 0 ? out.charAt(0).toUpperCase() + out.slice(1) : out;
@@ -122,10 +157,16 @@ function compact(text: string): string {
 
 /** Does the reply state the final answer, either by phrase or by the problem's answer? */
 export function containsFinalAnswer(reply: string, problem: SpaceProblem | null): boolean {
-  if (/\bthe (?:final )?answer is\b/i.test(reply)) return true;
+  // The Chinese phrase is left out of the questions that ask for it: “这道题的答案是什么？”
+  const statesAnswerInEnglish = /\bthe (?:final )?answer is\b/i.test(reply);
+  const statesAnswerInChinese = /答案(?:是|为)(?!什么|啥|多少|哪|？|\?)/.test(reply);
+  if (statesAnswerInEnglish || statesAnswerInChinese) return true;
   if (!problem) return false;
   const answer = compact(problem.answer);
   if (answer.length >= 2) return compact(reply).includes(answer);
+  // A one-character Chinese answer such as “月” cannot be looked for where an answer is
+  // written, because Chinese has no spaces: it is looked for anywhere in the reply.
+  if (/^[一-鿿]$/u.test(answer)) return reply.includes(answer);
   // A one-character answer such as "4" would match every 4 in a reply, so it is
   // looked for where an answer is written: after "=", "is", "equals", "answer",
   // "get", "gives" or "makes", and not as part of a longer number or a fraction.
@@ -168,8 +209,34 @@ export function enforceGuardrails(
   return { reply: replacement, withheld: true };
 }
 
-/** The five kinds of coaching turn, named as the audit log names them. */
-export type CoachMode = "self_explain" | "rephrase" | "word_help" | "reflection" | "stuck_starter";
+/**
+ * The six coaching turns for Chinese K-12 schools, named as the audit log
+ * names them. Each asks the student about work they brought; none of them
+ * writes anything the student could hand in.
+ */
+export const CN_COACH_MODES = [
+  "cn_coach_poetry",
+  "cn_coach_essay",
+  "cn_coach_wrong_answer",
+  "cn_coach_speaking",
+  "cn_coach_hanzi",
+  "cn_coach_review_plan",
+] as const;
+
+export type CnCoachMode = (typeof CN_COACH_MODES)[number];
+
+export function isCnCoachMode(value: unknown): value is CnCoachMode {
+  return typeof value === "string" && (CN_COACH_MODES as readonly string[]).includes(value);
+}
+
+/** Every kind of coaching turn, named as the audit log names it. */
+export type CoachMode =
+  | "self_explain"
+  | "rephrase"
+  | "word_help"
+  | "reflection"
+  | "stuck_starter"
+  | CnCoachMode;
 
 const COACH_TASKS: Record<CoachMode, string> = {
   self_explain:
@@ -182,6 +249,18 @@ const COACH_TASKS: Record<CoachMode, string> = {
     "The student has written one sentence about what they learned. Ask one follow-up question that asks them to give an example or to explain it to someone at home. Add no new information.",
   stuck_starter:
     "The student is stuck on one question. Ask one guiding question that helps them start. Do not state the answer, any part of the answer, or the result of a step.",
+  cn_coach_poetry:
+    "The student has typed one line of a poem. Ask what picture the line brings up, then what the poet may be feeling, as the student imagines it. Never give a reading of the line, never say what the poem means, and never state a fact about the poem or its author.",
+  cn_coach_essay:
+    "The student has pasted a passage of their own writing. Ask three questions about it: one about content, one about structure and one about language, quoting the student's own words in each. Never rewrite a sentence for them and never supply new content: the work must be the student's own.",
+  cn_coach_wrong_answer:
+    "The student has described a wrong answer and what they did. Ask them to name the kind of mistake (知识, 方法, 审题, 计算 or 习惯) and the step that was missed. Never state the right answer, or any part of it.",
+  cn_coach_speaking:
+    "The student has written one or two sentences in English. Reply in English with a short continuation of the exchange, then ask one question about a word or phrase in the student's sentences that could be said differently. Give no grammar lecture and do not write the student's sentences for them.",
+  cn_coach_hanzi:
+    "The student has typed one Chinese character. Ask about its radical, its structure and the characters it could be confused with. Never state a stroke order as fact: say that a dictionary is where to check it.",
+  cn_coach_review_plan:
+    "The student has typed the exam and the days left. Ask them to split the content into three parts, to say which part is weakest, and how much time each part gets. Never make the plan for them and never decide the order.",
 };
 
 export interface CoachPromptInput {
@@ -202,6 +281,14 @@ export interface CoachPromptInput {
  * that says what this turn is for.
  */
 export function buildCoachSystemPrompt(input: CoachPromptInput): string {
+  // The six China turns answer in Simplified Chinese, or in English for the speaking turn,
+  // whichever language the interface is being read in.
+  const china = isCnCoachMode(input.mode);
+  const replyLanguage = china
+    ? input.mode === "cn_coach_speaking"
+      ? "English"
+      : "Simplified Chinese"
+    : LANGUAGE_NAMES[input.locale];
   const lines = [
     "You are the study partner inside BrightPath, a school platform. You are software that generates study hints. You are not a person.",
     "",
@@ -209,16 +296,26 @@ export function buildCoachSystemPrompt(input: CoachPromptInput): string {
     "- Use function-based phrasing such as \"one way to look at it\". Do not say \"I think\", \"I feel\" or \"I'm proud of you\", and do not claim feelings, a relationship, or a memory of the student.",
     "- Stay on the topic. Do not ask for personal or emotional information. If the student shares personal details, do not repeat them.",
     "- Never promise secrecy. The teacher can see this conversation.",
-    `- Keep replies to two or three sentences at a grade ${input.gradeLevel} reading level.`,
+    china
+      ? `- Keep replies to two to four sentences at a grade ${input.gradeLevel} reading level, and ask at most one or two questions; the essay task is the only one that asks for three.`
+      : `- Keep replies to two or three sentences at a grade ${input.gradeLevel} reading level.`,
     "- If the student asks about harm, safety, or anything outside the topic, do not answer it. Say to ask the teacher.",
+  ];
+  if (china) {
+    lines.push(
+      "- The text the student brought is what this turn is about; the task below says how to coach it.",
+      "- Never say that the tool is checking, reviewing or correcting anything, and never mention the safety check.",
+    );
+  }
+  lines.push(
     "",
     SAFETY_CHECK,
     "",
     `Topic: ${input.topic}`,
-  ];
+  );
   if (input.question) lines.push(`Question: ${input.question}`);
   lines.push("", `Task. ${COACH_TASKS[input.mode]}`);
   if (input.hint) lines.push(`You may also give this hint, in your own words: ${input.hint}`);
-  lines.push("", `The student's first name is ${input.studentFirstName}. Write in ${LANGUAGE_NAMES[input.locale]}.`);
+  lines.push("", `The student's first name is ${input.studentFirstName}. Write in ${replyLanguage}.`);
   return lines.join("\n");
 }

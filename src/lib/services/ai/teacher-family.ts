@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db/connection";
+import { firstNameOf } from "@/lib/domain/names";
 import { findUserById } from "@/lib/auth/user";
 import { addDays, todayInZone } from "@/lib/domain/dates";
 import { draftCheckIn, runFeature, type CheckInFact } from "@/lib/ai/feature-tools";
@@ -101,20 +102,20 @@ export async function draftCheckInMessage(teacher: User, studentId: string, reci
   const facts = checkInFacts(studentId, teacher.id, today);
 
   const result = await draftCheckIn({
-    parentName: recipient.name.split(" ")[0],
-    childFirstName: student.name.split(" ")[0],
+    parentName: firstNameOf(recipient.name),
+    childFirstName: firstNameOf(student.name),
     teacherName: teacher.name,
     locale: recipient.locale,
     facts,
   });
-  const output = audited(teacher, "check_in", result, `${student.name.split(" ")[0]} → ${recipient.name}`);
+  const output = audited(teacher, "check_in", result, `${firstNameOf(student.name)} → ${recipient.name}`);
   return { ...output, facts };
 }
 
 /* --------------------------------------------------- text written by others */
 
 function firstName(name: string): string {
-  return name.split(" ")[0];
+  return firstNameOf(name);
 }
 
 /* --------------------------------------------------------------- reply draft */

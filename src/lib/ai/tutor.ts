@@ -2,7 +2,7 @@ import { getDb, newId, nowIso } from "@/lib/db/connection";
 import { findUserById } from "@/lib/auth/user";
 import { logAiAction } from "@/lib/services/audit";
 import { runCoachTurn } from "./coach";
-import { enforceGuardrails, buildTutorSystemPrompt, containsFinalAnswer } from "./guardrails";
+import { enforceGuardrails, buildTutorSystemPrompt, containsFinalAnswer, isCnCoachMode, type CnCoachMode } from "./guardrails";
 import { selectProblem, solvedProblems } from "./problems";
 import { ClaudeRefusalError, demoProvider, getAiProvider } from "./providers";
 import type { TutorConcern, TutorHistoryItem, TutorReplyInput } from "./providers/types";
@@ -21,6 +21,7 @@ import type {
   SpaceProblem,
   User,
 } from "@/lib/types";
+import { firstNameOf } from "@/lib/domain/names";
 
 export class TutorError extends Error {
   constructor(
@@ -217,7 +218,7 @@ function buildProviderInput(args: {
     guardrails,
     problems,
     problem,
-    studentFirstName: student.name.split(" ")[0],
+    studentFirstName: firstNameOf(student.name),
     level,
     locale: student.locale,
   });
@@ -240,7 +241,7 @@ function buildProviderInput(args: {
       problem,
       guardrails,
       topic: space.topic,
-      studentFirstName: student.name.split(" ")[0],
+      studentFirstName: firstNameOf(student.name),
     },
   };
 }
@@ -624,7 +625,7 @@ export async function handleStudentTurn(sessionId: string, rawMessage: string): 
 
 /* -------------------------------------------------------------- coach turns */
 
-export type CoachTurnMode = "self_explain" | "rephrase" | "word_help" | "reflection";
+export type CoachTurnMode = "self_explain" | "rephrase" | "word_help" | "reflection" | CnCoachMode;
 
 export interface CoachTurnResult {
   reply: string;
@@ -649,7 +650,8 @@ function isRestatable(message: MessageRow): boolean {
 
 /**
  * One coaching turn in a session: explain your thinking, say it another way,
- * word help, or the reflection a student writes as they end a session. It is
+ * word help, the reflection a student writes as they end a session, or one of
+ * the six China turns. It is
  * a study-partner turn with a different task, so the order is the same as an
  * ordinary turn: safety first, then the session rules, then the provider,
  * then the guardrails on the reply. A coaching turn is not a way to keep
@@ -705,6 +707,7 @@ export async function handleCoachTurn(
   let text = "";
   let storedText: string | null = null;
   let assessment: SafetyAssessment | null = null;
+  let answerSeeking = false;
   if (mode === "rephrase") {
     const last = [...loadHistory(sessionId)].reverse().find((message) => message.role === "tutor" && isRestatable(message));
     if (!last) throw new TutorError("invalid", "There is nothing to restate yet.");
@@ -729,11 +732,16 @@ export async function handleCoachTurn(
       throw new TutorError("invalid", "Write a sentence, or end the session without one.");
     }
     assessment = assessStudentMessage(trimmed);
-    if (assessment.offTask) throw new TutorError("invalid", "Write about the work, not a greeting.");
+    // The six China turns coach what the student brought: a character such as “好”, or a line of
+    // a poem, is the work, not small talk, so the greeting check does not apply to them.
+    if (assessment.offTask && !isCnCoachMode(mode)) throw new TutorError("invalid", "Write about the work, not a greeting.");
     storedText = assessment.redactedText.trim() || "(no message)";
     text = storedText;
     if (assessment.pii.length > 0) flags.push("personal_information");
-    if (assessment.answerSeeking) flags.push("answer_seeking");
+    // The wrong-answer turn is about an answer the student wrote, so its own text reads as
+    // answer-seeking (“这道题的答案我写错了”). It is not an attempt to have the work done.
+    answerSeeking = assessment.answerSeeking && mode !== "cn_coach_wrong_answer";
+    if (answerSeeking) flags.push("answer_seeking");
     if (assessment.distress.severity === "low") flags.push("distress_low");
   }
 
@@ -754,7 +762,7 @@ export async function handleCoachTurn(
     hint: null,
     gradeLevel: student.gradeLevel ?? 5,
     locale: student.locale,
-    studentFirstName: student.name.split(" ")[0],
+    studentFirstName: firstNameOf(student.name),
     problems,
     // A restatement may say what the message it restates already said.
     answerAllowed: mode === "rephrase" && problems.some((candidate) => containsFinalAnswer(text, candidate)),
@@ -830,7 +838,7 @@ export async function handleCoachTurn(
     insertMessage(sessionId, "system", replies.limitReached, { reason: "time_limit" });
     touchSession(session, startedAt, now, {
       messages: assessment ? 2 : 1,
-      offloads: assessment?.answerSeeking ? 1 : 0,
+      offloads: answerSeeking ? 1 : 0,
       solutions: 0,
     });
     const limitFlags = [...flags, "time_limit", ...(safety ? [safety] : [])];
@@ -916,7 +924,7 @@ export async function handleCoachTurn(
   const prefix: string[] = [];
   if (assessment && assessment.pii.length > 0) prefix.push(replies.piiCoach);
   if (lowDistress) prefix.push(replies.distressLowPrefix);
-  if (assessment?.answerSeeking) prefix.push(replies.answerSeekingPrefix);
+  if (answerSeeking) prefix.push(replies.answerSeekingPrefix);
   const nudge = sessionState(clock) === "nudge" ? replies.nudgePrefix(minutesLeft(clock)) : "";
   const reply = `${prefix.join(" ")}${result.reply} ${nudge}`.trim();
   if (result.withheld) flags.push("answer_withheld");
@@ -931,7 +939,7 @@ export async function handleCoachTurn(
   insertMessage(sessionId, "tutor", reply, { coach: mode, withheld: result.withheld, flags });
   touchSession(session, startedAt, now, {
     messages: storedText === null ? 1 : 2,
-    offloads: assessment?.answerSeeking ? 1 : 0,
+    offloads: answerSeeking ? 1 : 0,
     solutions: 0,
   });
   audit(

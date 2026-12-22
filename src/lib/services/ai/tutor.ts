@@ -9,6 +9,7 @@ import { draftSessionSummary } from "@/lib/ai/feature-tools";
 import { canViewSession, endSession, getSessionRow, getSessionView, type SessionView } from "../tutor";
 import type { User } from "@/lib/types";
 import { AiFeatureError, audited } from "./core";
+import { firstNameOf } from "@/lib/domain/names";
 
 
 /**
@@ -51,7 +52,7 @@ export async function summarizeSession(actor: User, sessionId: string) {
     .map((message) => message.meta.level as number);
 
   const result = await draftSessionSummary({
-    studentFirstName: view.studentName.split(" ")[0],
+    studentFirstName: firstNameOf(view.studentName),
     topic: row.topic,
     gradeLevel: findUserById(row.student_id)?.gradeLevel ?? 5,
     durationMinutes: Math.max(1, Math.round(view.durationSeconds / 60)),

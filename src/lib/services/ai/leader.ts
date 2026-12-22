@@ -8,6 +8,7 @@ import { getSchoolSignals, getStudentSignals } from "../signals";
 import { latestReviewByStudent, listApprovedTools } from "../governance";
 import { getSchool } from "../school";
 import { AiFeatureError, audited } from "./core";
+import { firstNameOf } from "@/lib/domain/names";
 
 
 /**
@@ -117,7 +118,7 @@ function ownStudent(actor: User, studentId: string): { id: string; name: string;
 }
 
 function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? "";
+  return firstNameOf(name);
 }
 
 /* ------------------------------------------------------- 42. ew_briefing */

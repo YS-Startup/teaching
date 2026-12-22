@@ -63,8 +63,10 @@ function offlineAnswer(name: FeatureToolName): unknown {
 
 describe("the feature registry", () => {
   it("has a tool for every planned feature", () => {
-    // The eight of the first release, and the 44 of the fifty that run as tools.
-    expect(names.length).toBe(52);
+    // The eight of the first release, the 44 of the fifty that run as tools,
+    // and the 94 of the hundred China features that run as tools. The other
+    // six China features are coaching turns and have no entry here.
+    expect(names.length).toBe(146);
     for (const name of names) {
       expect(FEATURES[name].name).toBe(name);
     }

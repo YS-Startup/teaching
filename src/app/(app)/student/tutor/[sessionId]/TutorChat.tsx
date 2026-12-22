@@ -6,12 +6,39 @@ import { Button, ButtonLink, inputClasses } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Transcript } from "@/components/tutor/Transcript";
+import type { CnCoachMode } from "@/lib/ai/guardrails";
+import type { DictKey } from "@/lib/i18n/translate";
 import type { SessionView } from "@/lib/services/tutor";
 
 const POLL_MS = 15_000;
 
-/** The coaching turns a student can ask for while a session is open. */
-type CoachPanel = "self_explain" | "word_help";
+/** The coaching turns a student can ask for while a session is open that need a box to type in. */
+type CoachPanel = "self_explain" | "word_help" | CnCoachMode;
+
+/**
+ * The coaching turns, in the order the buttons appear. Each one but "say it
+ * another way" opens a labelled box, with the limit of what may be typed.
+ */
+type CoachTurn =
+  | { mode: CoachPanel; button: DictKey; label: DictKey; maxLength: number; rows: number }
+  | { mode: "rephrase"; button: DictKey };
+
+/** A coaching turn that opens a box to type in. */
+type CoachTurnWithBox = Extract<CoachTurn, { label: DictKey }>;
+
+const COACH_TURNS: CoachTurn[] = [
+  { mode: "self_explain", button: "coach.selfExplain", label: "coach.selfExplainLabel", maxLength: 1000, rows: 2 },
+  { mode: "rephrase", button: "coach.rephrase" },
+  { mode: "word_help", button: "coach.wordHelp", label: "coach.wordHelpLabel", maxLength: 1000, rows: 2 },
+  { mode: "cn_coach_poetry", button: "coach.cnCoachPoetry", label: "coach.cnCoachPoetryLabel", maxLength: 80, rows: 2 },
+  { mode: "cn_coach_essay", button: "coach.cnCoachEssay", label: "coach.cnCoachEssayLabel", maxLength: 600, rows: 6 },
+  { mode: "cn_coach_wrong_answer", button: "coach.cnCoachWrongAnswer", label: "coach.cnCoachWrongAnswerLabel", maxLength: 300, rows: 3 },
+  { mode: "cn_coach_speaking", button: "coach.cnCoachSpeaking", label: "coach.cnCoachSpeakingLabel", maxLength: 200, rows: 2 },
+  // A few characters, not one: the limit that matters is that it is one Chinese character, and the
+  // student is told so if more is typed.
+  { mode: "cn_coach_hanzi", button: "coach.cnCoachHanzi", label: "coach.cnCoachHanziLabel", maxLength: 10, rows: 1 },
+  { mode: "cn_coach_review_plan", button: "coach.cnCoachReviewPlan", label: "coach.cnCoachReviewPlanLabel", maxLength: 100, rows: 2 },
+];
 
 /**
  * The student side of a tutor session. The conversation is a log that
@@ -94,6 +121,13 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
     setStarted(true);
   }
 
+  /** Open or close the box of a coaching turn. What was typed for another turn is cleared. */
+  function togglePanel(mode: CoachPanel) {
+    setPanel(mode === panel ? null : mode);
+    setCoachText("");
+  }
+  const open = COACH_TURNS.find((turn): turn is CoachTurnWithBox => turn.mode !== "rephrase" && turn.mode === panel) ?? null;
+
   // Stay on the page: the ended session shows the recap of what the student did.
   // After some work, the student may write one sentence about what they learned first.
   async function end(withReflection?: string) {
@@ -159,43 +193,40 @@ export function TutorChat({ initial, disclosure }: { initial: SessionView; discl
         <div className="mt-4 space-y-2">
           <p className="text-sm text-ink-2">{t("coach.note")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setPanel(panel === "self_explain" ? null : "self_explain")}
-              disabled={busy}
-              aria-expanded={panel === "self_explain"}
-            >
-              {t("coach.selfExplain")}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => void askCoach("rephrase")} disabled={busy}>
-              {t("coach.rephrase")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setPanel(panel === "word_help" ? null : "word_help")}
-              disabled={busy}
-              aria-expanded={panel === "word_help"}
-            >
-              {t("coach.wordHelp")}
-            </Button>
+            {COACH_TURNS.map((turn) =>
+              turn.mode === "rephrase" ? (
+                <Button key={turn.mode} variant="secondary" size="sm" onClick={() => void askCoach("rephrase")} disabled={busy}>
+                  {t(turn.button)}
+                </Button>
+              ) : (
+                <Button
+                  key={turn.mode}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => togglePanel(turn.mode)}
+                  disabled={busy}
+                  aria-expanded={panel === turn.mode}
+                >
+                  {t(turn.button)}
+                </Button>
+              ),
+            )}
           </div>
-          {panel ? (
+          {open ? (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                void askCoach(panel);
+                void askCoach(open.mode);
               }}
               className="space-y-2 rounded-md border border-line bg-surface p-3"
             >
               <label htmlFor="coach-text" className="block text-sm font-medium text-ink">
-                {t(panel === "self_explain" ? "coach.selfExplainLabel" : "coach.wordHelpLabel")}
+                {t(open.label)}
               </label>
               <textarea
                 id="coach-text"
-                rows={2}
-                maxLength={1000}
+                rows={open.rows}
+                maxLength={open.maxLength}
                 value={coachText}
                 onChange={(event) => setCoachText(event.target.value)}
                 className={inputClasses}

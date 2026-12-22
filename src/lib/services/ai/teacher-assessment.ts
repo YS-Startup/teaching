@@ -13,6 +13,7 @@ import { getClassDetail, getSubmissionForTeacher, validateQuestions } from "../t
 import type { Question, RubricCriterion, User } from "@/lib/types";
 import { AiFeatureError, audited } from "./core";
 import { cleanText, schoolScrubber, type NameScrubber } from "./names";
+import { firstNameOf } from "@/lib/domain/names";
 
 
 export interface ReportStudent {
@@ -622,7 +623,7 @@ function studentFacts(teacher: User, classId: string, studentId: string): Studen
     .get(studentId, teacher.id) as { seconds: number };
 
   return {
-    studentFirstName: student.name.split(/\s+/)[0] ?? "",
+    studentFirstName: firstNameOf(student.name),
     gradeLevel: detail.class.gradeLevel,
     attendance,
     work,

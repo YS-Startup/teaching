@@ -13,6 +13,19 @@ import * as leader from "./leader";
 import * as parent from "./parent";
 import * as planning from "./planning";
 import * as student from "./student";
+import * as cnPrep from "./cn/prep";
+import * as cnHomework from "./cn/homework";
+import * as cnChinese from "./cn/chinese";
+import * as cnStem from "./cn/stem";
+import * as cnEnglish from "./cn/english";
+import * as cnExam from "./cn/exam";
+import * as cnResearch from "./cn/research";
+import * as cnHomeroom from "./cn/homeroom";
+import * as cnFamily from "./cn/family";
+import * as cnParent from "./cn/parent";
+import * as cnCompliance from "./cn/compliance";
+import * as cnWellbeing from "./cn/wellbeing";
+import * as cnRegion from "./cn/region";
 
 /**
  * Every AI feature a provider can run as a tool. Each area barrel lists the
@@ -40,6 +53,19 @@ export const FEATURES = {
   ...family,
   ...parent,
   ...leader,
+  ...cnPrep,
+  ...cnHomework,
+  ...cnChinese,
+  ...cnStem,
+  ...cnEnglish,
+  ...cnExam,
+  ...cnResearch,
+  ...cnHomeroom,
+  ...cnFamily,
+  ...cnParent,
+  ...cnCompliance,
+  ...cnWellbeing,
+  ...cnRegion,
 };
 
 export type FeatureToolName = keyof typeof FEATURES;

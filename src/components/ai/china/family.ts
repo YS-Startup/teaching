@@ -1,0 +1,176 @@
+import type { ChinaTool } from "./types";
+
+const topic = { name: "topic", labelKey: "china.input.topic", kind: "text", required: true, maxLength: 200 } as const;
+const purpose = { name: "topic", labelKey: "china.input.purpose", kind: "text", required: true, maxLength: 200 } as const;
+const notes = { name: "notes", labelKey: "china.input.notes", kind: "textarea", maxLength: 2000, rows: 4, hintKey: "china.studio.notesHint" } as const;
+const matter = { name: "notes", labelKey: "ai.cn_group_notice.input.notes", kind: "textarea", required: true, maxLength: 2000, rows: 4 } as const;
+const situation = { name: "notes", labelKey: "ai.cn_parent_talk.input.notes", kind: "textarea", maxLength: 2000, rows: 4 } as const;
+const shortNotes = { name: "notes", labelKey: "china.input.notes", kind: "textarea", maxLength: 1000, rows: 2, hintKey: "china.studio.notesHint" } as const;
+
+/** The tools of this area. */
+export const FAMILY_TOOLS: ChinaTool[] = [
+  {
+    id: "parent-meeting",
+    feature: "cn_parent_meeting",
+    titleKey: "ai.cn_parent_meeting.title",
+    introKey: "ai.cn_parent_meeting.intro",
+    buttonKey: "ai.cn_parent_meeting.button",
+    noteKey: "ai.cn_parent_meeting.note",
+    endpoint: "/api/teacher/ai/cn/parent-meeting",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "china.input.title", kind: "text" },
+      {
+        key: "agenda",
+        labelKey: "ai.cn_parent_meeting.agenda",
+        kind: "records",
+        fields: [
+          { key: "item", labelKey: "ai.cn_parent_meeting.agenda" },
+          { key: "minutes", labelKey: "ai.cn_parent_meeting.minutes" },
+          { key: "content", labelKey: "ai.cn_parent_meeting.content" },
+        ],
+      },
+      { key: "talkingPoints", labelKey: "ai.cn_parent_meeting.talkingPoints", kind: "list" },
+      { key: "interaction", labelKey: "ai.cn_parent_meeting.interaction", kind: "list" },
+      { key: "followUp", labelKey: "ai.cn_parent_meeting.followUp", kind: "list" },
+      { key: "checkNote", labelKey: "ai.cn_parent_meeting.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "group-notice",
+    feature: "cn_group_notice",
+    titleKey: "ai.cn_group_notice.title",
+    introKey: "ai.cn_group_notice.intro",
+    buttonKey: "ai.cn_group_notice.button",
+    noteKey: "ai.cn_group_notice.note",
+    endpoint: "/api/teacher/ai/cn/group-notice",
+    inputs: [topic, matter],
+    sections: [
+      { key: "notice", labelKey: "ai.cn_group_notice.notice", kind: "text" },
+      { key: "shortVersion", labelKey: "ai.cn_group_notice.shortVersion", kind: "text" },
+      { key: "reminders", labelKey: "ai.cn_group_notice.reminders", kind: "list" },
+      { key: "etiquette", labelKey: "ai.cn_group_notice.etiquette", kind: "list" },
+      { key: "checkNote", labelKey: "ai.cn_group_notice.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "parent-talk",
+    feature: "cn_parent_talk",
+    titleKey: "ai.cn_parent_talk.title",
+    introKey: "ai.cn_parent_talk.intro",
+    buttonKey: "ai.cn_parent_talk.button",
+    noteKey: "ai.cn_parent_talk.note",
+    endpoint: "/api/teacher/ai/cn/parent-talk",
+    inputs: [purpose, situation],
+    sections: [
+      { key: "title", labelKey: "china.input.title", kind: "text" },
+      { key: "goal", labelKey: "ai.cn_parent_talk.goal", kind: "text" },
+      { key: "opening", labelKey: "ai.cn_parent_talk.opening", kind: "text" },
+      { key: "facts", labelKey: "ai.cn_parent_talk.facts", kind: "list" },
+      { key: "empathy", labelKey: "ai.cn_parent_talk.empathy", kind: "list" },
+      { key: "suggestions", labelKey: "ai.cn_parent_talk.suggestions", kind: "list" },
+      { key: "closing", labelKey: "ai.cn_parent_talk.closing", kind: "text" },
+      { key: "avoid", labelKey: "ai.cn_parent_talk.avoid", kind: "list" },
+      { key: "checkNote", labelKey: "ai.cn_parent_talk.checkNote", kind: "text" },
+    ],
+  },
+  {
+    id: "family-edu-advice",
+    feature: "cn_family_edu_advice",
+    titleKey: "ai.cn_family_edu_advice.title",
+    introKey: "ai.cn_family_edu_advice.intro",
+    buttonKey: "ai.cn_family_edu_advice.button",
+    noteKey: "ai.cn_family_edu_advice.note",
+    endpoint: "/api/teacher/ai/cn/family-edu-advice",
+    scope: "student",
+    inputs: [shortNotes],
+    sections: [
+      { key: "title", labelKey: "china.input.title", kind: "text" },
+      {
+        key: "advice",
+        labelKey: "ai.cn_family_edu_advice.advice",
+        kind: "records",
+        fields: [
+          { key: "aspect", labelKey: "ai.cn_family_edu_advice.advice" },
+          { key: "practice", labelKey: "ai.cn_family_edu_advice.practice" },
+          { key: "basis", labelKey: "ai.cn_family_edu_advice.basis" },
+        ],
+      },
+      { key: "misconceptions", labelKey: "ai.cn_family_edu_advice.misconceptions", kind: "list" },
+      { key: "activities", labelKey: "ai.cn_family_edu_advice.activities", kind: "list" },
+      { key: "checkNote", labelKey: "ai.cn_family_edu_advice.checkNote", kind: "text" },
+    ],
+    facts: [
+      { key: "turnedIn", labelKey: "ai.cn_family_edu_advice.fact.turnedIn" },
+      { key: "missing", labelKey: "ai.cn_family_edu_advice.fact.missing" },
+      { key: "dueSoon", labelKey: "ai.cn_family_edu_advice.fact.dueSoon" },
+    ],
+  },
+  {
+    id: "care-plan",
+    feature: "cn_care_plan",
+    titleKey: "ai.cn_care_plan.title",
+    introKey: "ai.cn_care_plan.intro",
+    buttonKey: "ai.cn_care_plan.button",
+    noteKey: "ai.cn_care_plan.note",
+    endpoint: "/api/teacher/ai/cn/care-plan",
+    scope: "student",
+    inputs: [shortNotes],
+    sections: [
+      { key: "title", labelKey: "china.input.title", kind: "text" },
+      {
+        key: "measures",
+        labelKey: "ai.cn_care_plan.measures",
+        kind: "records",
+        fields: [
+          { key: "measure", labelKey: "ai.cn_care_plan.measures" },
+          { key: "frequency", labelKey: "ai.cn_care_plan.frequency" },
+          { key: "owner", labelKey: "ai.cn_care_plan.owner" },
+        ],
+      },
+      { key: "support", labelKey: "ai.cn_care_plan.support", kind: "list" },
+      { key: "resources", labelKey: "ai.cn_care_plan.resources", kind: "list" },
+      { key: "cautions", labelKey: "ai.cn_care_plan.cautions", kind: "list" },
+      { key: "checkNote", labelKey: "ai.cn_care_plan.checkNote", kind: "text" },
+    ],
+    facts: [
+      { key: "days", labelKey: "ai.cn_care_plan.fact.days" },
+      { key: "present", labelKey: "ai.cn_care_plan.fact.present" },
+      { key: "absent", labelKey: "ai.cn_care_plan.fact.absent" },
+      { key: "late", labelKey: "ai.cn_care_plan.fact.late" },
+      { key: "excused", labelKey: "ai.cn_care_plan.fact.excused" },
+      { key: "turnedIn", labelKey: "ai.cn_care_plan.fact.turnedIn" },
+      { key: "missing", labelKey: "ai.cn_care_plan.fact.missing" },
+      { key: "dueSoon", labelKey: "ai.cn_care_plan.fact.dueSoon" },
+    ],
+  },
+  {
+    id: "after-school-service",
+    feature: "cn_after_school_service",
+    titleKey: "ai.cn_after_school_service.title",
+    introKey: "ai.cn_after_school_service.intro",
+    buttonKey: "ai.cn_after_school_service.button",
+    noteKey: "ai.cn_after_school_service.note",
+    endpoint: "/api/teacher/ai/cn/after-school-service",
+    inputs: [topic, notes],
+    sections: [
+      { key: "title", labelKey: "china.input.title", kind: "text" },
+      { key: "goals", labelKey: "ai.cn_after_school_service.goals", kind: "list" },
+      {
+        key: "schedule",
+        labelKey: "ai.cn_after_school_service.schedule",
+        kind: "records",
+        fields: [
+          { key: "slot", labelKey: "ai.cn_after_school_service.schedule" },
+          { key: "course", labelKey: "ai.cn_after_school_service.course" },
+          { key: "content", labelKey: "ai.cn_after_school_service.content" },
+          { key: "staff", labelKey: "ai.cn_after_school_service.staff" },
+        ],
+      },
+      { key: "safety", labelKey: "ai.cn_after_school_service.safety", kind: "list" },
+      { key: "fees", labelKey: "ai.cn_after_school_service.fees", kind: "text" },
+      { key: "assessment", labelKey: "ai.cn_after_school_service.assessment", kind: "text" },
+      { key: "checkNote", labelKey: "ai.cn_after_school_service.checkNote", kind: "text" },
+    ],
+  },
+];

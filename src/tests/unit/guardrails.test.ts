@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCoachSystemPrompt,
   buildTutorSystemPrompt,
+  CN_COACH_MODES,
   containsFinalAnswer,
   enforceGuardrails,
   sanitizeTutorReply,
+  type CoachMode,
 } from "@/lib/ai/guardrails";
-import type { SpaceGuardrails, SpaceProblem } from "@/lib/types";
+import type { Locale, SpaceGuardrails, SpaceProblem } from "@/lib/types";
 
 const problem: SpaceProblem = {
   id: "p1",
@@ -42,6 +45,28 @@ function prompt(guardrails: SpaceGuardrails, level: 0 | 1 | 2 | 3 = 1): string {
     studentFirstName: "Maya",
     level,
     locale: "en",
+  });
+}
+
+/** A problem from a space on a classical poem, with an answer in Chinese. */
+const poem: SpaceProblem = {
+  id: "c1",
+  prompt: "“床前明月光”里，诗人看到了什么？",
+  keywords: ["床前明月光"],
+  hints: [],
+  steps: [],
+  answer: "明月",
+};
+
+function coachPrompt(mode: CoachMode, locale: Locale = "en"): string {
+  return buildCoachSystemPrompt({
+    mode,
+    topic: "adding fractions",
+    question: "What is 1/2 + 1/4?",
+    hint: null,
+    gradeLevel: 5,
+    locale,
+    studentFirstName: "Maya",
   });
 }
 
@@ -93,6 +118,33 @@ describe("reply sanitising", () => {
     const reply = "Hint: rewrite 1/2 as fourths. What do you get?";
     expect(sanitizeTutorReply(reply)).toBe(reply);
   });
+
+  it("leaves a Chinese reply alone", () => {
+    const reply = "读这一句时，你眼前出现了怎样的画面？诗人写这一句时可能是什么心情？";
+    expect(sanitizeTutorReply(reply)).toBe(reply);
+  });
+
+  it("removes anthropomorphic phrasing from a reply in Chinese", () => {
+    expect(sanitizeTutorReply("我觉得可以先把分母化成一样的。")).toBe("可以先把分母化成一样的。");
+    expect(sanitizeTutorReply("我认为可以先把分母化成一样的。")).toBe("可以先把分母化成一样的。");
+    expect(sanitizeTutorReply("我为你骄傲！下一步算什么？")).toBe("这是很好的进步。下一步算什么？");
+    expect(sanitizeTutorReply("我为你感到骄傲。下一步算什么？")).toBe("这是很好的进步。下一步算什么？");
+    expect(sanitizeTutorReply("我很高兴看到你的进步。先说说你算到哪一步了？")).toBe("先说说你算到哪一步了？");
+    expect(sanitizeTutorReply("我有点担心你算错了。你是怎么算的？")).toBe("你是怎么算的？");
+    expect(sanitizeTutorReply("我想念你。我们继续。")).toBe("我们继续。");
+    expect(sanitizeTutorReply("我是你的朋友。你算到哪一步了？")).toBe("你算到哪一步了？");
+    expect(sanitizeTutorReply("我会一直陪着你。你算到哪一步了？")).toBe("你算到哪一步了？");
+  });
+
+  it("leaves what a Chinese reply says about 我们, and the student's own quoted words", () => {
+    // “我们” is the class, not the tool.
+    expect(sanitizeTutorReply("我们一起来看看这一句。")).toBe("我们一起来看看这一句。");
+    expect(sanitizeTutorReply("我会在这里等你算完。")).toBe("我会在这里等你算完。");
+    expect(sanitizeTutorReply("我一直在想这个问题。")).toBe("我一直在想这个问题。");
+    // The essay turn quotes the student's words: “我觉得” there is the student's, not the tool's.
+    const quoted = "内容：开头是“我觉得春天很美，我很高兴”。你最想让读者知道什么？";
+    expect(sanitizeTutorReply(quoted)).toBe(quoted);
+  });
 });
 
 describe("final-answer detection", () => {
@@ -124,6 +176,26 @@ describe("final-answer detection", () => {
     expect(containsFinalAnswer("Try x = 4/5.", equation)).toBe(false);
     expect(containsFinalAnswer("Try x = 4.5.", equation)).toBe(false);
     expect(containsFinalAnswer("A 4-sided shape has 4 sides.", equation)).toBe(false);
+  });
+
+  it("finds an answer written in Chinese, and not one word of it on its own", () => {
+    expect(containsFinalAnswer("这一句写的是明月。", poem)).toBe(true);
+    expect(containsFinalAnswer("这一句里有“月”。读这一句时，你眼前出现了怎样的画面？", poem)).toBe(false);
+  });
+
+  it("finds a one-character Chinese answer anywhere in the reply", () => {
+    const moon: SpaceProblem = { ...poem, answer: "月" };
+    expect(containsFinalAnswer("这一句里有“月”。", moon)).toBe(true);
+    expect(containsFinalAnswer("这一句里有“日”。读这一句时，你眼前出现了怎样的画面？", moon)).toBe(false);
+    // A digit is still looked for only where an answer is written.
+    expect(containsFinalAnswer("这一句里有“4”。", { ...equation, answer: "4" })).toBe(false);
+  });
+
+  it("finds an answer stated by the Chinese phrase, but not a question about it", () => {
+    expect(containsFinalAnswer("正确答案是 3/4。", null)).toBe(true);
+    expect(containsFinalAnswer("这道题的答案是 3/4。", poem)).toBe(true);
+    expect(containsFinalAnswer("这道题的答案是什么？", poem)).toBe(false);
+    expect(containsFinalAnswer("你的答案和标准答案差在哪里？", null)).toBe(false);
   });
 });
 
@@ -181,5 +253,68 @@ describe("guardrail enforcement", () => {
       level: 1,
     });
     expect(hint.withheld).toBe(false);
+  });
+});
+
+describe("the coaching prompt", () => {
+  const ORIGINAL_MODES: CoachMode[] = ["self_explain", "rephrase", "word_help", "reflection", "stuck_starter"];
+
+  it("carries the standing rules and the safety check on every kind of turn", () => {
+    for (const mode of [...ORIGINAL_MODES, ...CN_COACH_MODES]) {
+      const text = coachPrompt(mode);
+      expect(text, mode).toContain("You are not a person");
+      expect(text, mode).toContain("do not claim feelings");
+      expect(text, mode).toContain("Never promise secrecy");
+      expect(text, mode).toContain("Safety check on the student's message");
+      expect(text, mode).toContain("Never mention this check in the reply");
+      expect(text, mode).toContain("Topic: adding fractions");
+      expect(text, mode).toContain("Task. ");
+    }
+  });
+
+  it("keeps the five original turns in the student's language, at two or three sentences", () => {
+    for (const mode of ORIGINAL_MODES) {
+      const text = coachPrompt(mode, "es");
+      expect(text, mode).toContain("two or three sentences");
+      expect(text, mode).toContain("Write in Spanish.");
+      expect(text, mode).not.toContain("Simplified Chinese");
+    }
+  });
+
+  it("asks the six China turns for Chinese, or English for the speaking turn, in any interface language", () => {
+    for (const locale of ["en", "es", "zh"] as const) {
+      for (const mode of CN_COACH_MODES) {
+        const text = coachPrompt(mode, locale);
+        if (mode === "cn_coach_speaking") {
+          expect(text, `${mode} ${locale}`).toContain("Write in English.");
+        } else {
+          expect(text, `${mode} ${locale}`).toContain("Write in Simplified Chinese.");
+          expect(text, `${mode} ${locale}`).not.toContain("Write in English.");
+        }
+      }
+    }
+  });
+
+  it("gives the six China turns the same length, question and no-checking rules", () => {
+    for (const mode of CN_COACH_MODES) {
+      const text = coachPrompt(mode);
+      expect(text, mode).toContain("two to four sentences");
+      expect(text, mode).toContain("at most one or two questions");
+      expect(text, mode).toContain("do not claim feelings");
+      expect(text, mode).toContain("Never say that the tool is checking");
+      expect(text, mode).not.toContain("two or three sentences");
+    }
+  });
+
+  it("says what each China turn must not do", () => {
+    expect(coachPrompt("cn_coach_poetry")).toContain("Never give a reading of the line");
+    expect(coachPrompt("cn_coach_poetry")).toContain("never say what the poem means");
+    expect(coachPrompt("cn_coach_essay")).toContain("Ask three questions about it");
+    expect(coachPrompt("cn_coach_essay")).toContain("Never rewrite a sentence for them");
+    expect(coachPrompt("cn_coach_wrong_answer")).toContain("Never state the right answer");
+    expect(coachPrompt("cn_coach_wrong_answer")).toContain("知识, 方法, 审题, 计算 or 习惯");
+    expect(coachPrompt("cn_coach_speaking")).toContain("no grammar lecture");
+    expect(coachPrompt("cn_coach_hanzi")).toContain("Never state a stroke order as fact");
+    expect(coachPrompt("cn_coach_review_plan")).toContain("Never make the plan for them");
   });
 });

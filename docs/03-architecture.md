@@ -32,10 +32,12 @@ src/
   lib/
     ai/                     # safety, guardrails, hint ladder, coaching turns, runner, recap, providers (offline and Claude)
       features/             # one file per AI feature: types, schema, instruction, validator, offline answer
+        cn/                 # the hundred China features, one directory per area
       providers/            # demo.ts, claude.ts, demo-features.ts, demo-coach.ts
     auth/                   # password, session token, current user, RBAC
     db/                     # connection, schema, seed
-    domain/                 # attendance, grades, early warning, calendar, feedback wording (pure functions)
+    domain/                 # attendance, grades, early warning, calendar, feedback wording, the rules of
+                            # Chinese K-12 schooling, names (pure functions)
     i18n/                   # dictionaries (base and one file per feature area) and translator
     services/               # use-case functions shared by pages and API routes
                             # (school, student, teacher, parent, leader, tutor, messages,
@@ -194,7 +196,7 @@ registry in `src/lib/ai/features/index.ts` collects them by tool name. `runFeatu
 
 The seven built-in tools (lesson plan, quiz, feedback draft, message improvement, translation,
 plain-language explanation, announcement) keep their schemas in `schemas.ts`. The features are listed
-in [09-fifty-ai-features.md](./09-fifty-ai-features.md). Each takes structured input and returns
+in [09-fifty-ai-features.md](./09-fifty-ai-features.md) and [10-china-ai-features.md](./10-china-ai-features.md). Each takes structured input and returns
 structured output, and every output is a draft. The offline provider composes its answers from the
 same facts; the Claude provider uses structured output, so the result is validated against the same
 shape, and a validator built with `hasKeys` turns away a key the schema does not describe.
@@ -268,7 +270,7 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `POST /api/teacher/ai/differentiate` | teacher | Differentiate a passage |
 | `POST /api/leader/ai/support-plan` | leader, teacher | Draft a support plan from the factors shown |
 | `POST /api/tutor/sessions/[id]/extend` | teacher | Add time to a session, with a recorded reason |
-| `POST /api/tutor/sessions/[id]/coach` | student | A coaching turn: explain your thinking, say it another way, word help |
+| `POST /api/tutor/sessions/[id]/coach` | student | A coaching turn: explain your thinking, say it another way, word help, or one of the six China turns |
 | `POST /api/student/literacy/translate` | student | One AI literacy lesson in the student's language |
 | `POST /api/student/assignments/[id]/starter` | student | A guiding question on one question of an assignment opened to coaching |
 | `PATCH /api/teacher/assignments/[id]/coaching` | teacher | Open or close coaching on an assignment, and set how far it may go |
@@ -363,6 +365,11 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `GET /api/leader/early-warning/reviews` | leader | Review records |
 | `POST /api/leader/early-warning/reviews` | leader, teacher | Record a decision about a flag |
 | `GET /api/health` | public | Liveness and provider name |
+
+The hundred China features add 94 routes, `POST /api/teacher/ai/cn/<name>`,
+`POST /api/parent/ai/cn/<name>` and `POST /api/leader/ai/cn/<name>`, one per tool, each wrapped in
+`aiRoute` with the roles of its area. [10-china-ai-features.md](./10-china-ai-features.md) §2 lists
+them by area, and §4 says what each kind is given.
 
 ## 7. Internationalisation
 

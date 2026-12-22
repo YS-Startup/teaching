@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db/connection";
 import { redactPii } from "@/lib/ai/safety";
+import { chineseGivenName } from "@/lib/domain/names";
 
 /**
  * Taking names out of text other people wrote, before it is sent to a
@@ -31,11 +32,19 @@ export function nameScrubber(
 ): NameScrubber {
   const replacements = new Map<string, string>();
   for (const person of people) {
+    const full = person.name.trim().replace(/\s+/g, " ").toLowerCase();
+    const own = overrides.get(full);
+    const chinese = chineseGivenName(person.name);
+    if (chinese) {
+      // Every spelling of a Chinese name: as stored, without spaces, and the given name alone.
+      for (const spelling of [full, person.name.replace(/\s+/g, "").toLowerCase(), chinese]) {
+        if (!replacements.has(spelling)) replacements.set(spelling, own ?? (person.keepFirst ? chinese : "[name]"));
+      }
+      continue;
+    }
     const parts = person.name.trim().split(/\s+/).filter((part) => part.length > 1);
     if (parts.length === 0) continue;
     const [first, ...rest] = parts;
-    const full = parts.join(" ").toLowerCase();
-    const own = overrides.get(full);
     if (!replacements.has(full)) {
       replacements.set(full, own ?? (person.keepFirst ? first : "[name]"));
     }

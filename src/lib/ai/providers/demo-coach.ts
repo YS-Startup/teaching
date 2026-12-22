@@ -5,8 +5,9 @@ import type { TutorReplyInput, TutorReplyOutput } from "./types";
 /**
  * The offline provider's answers to the coaching turns: explain your
  * thinking, say it another way, word help, the end-of-session reflection and
- * the stuck starter. Deterministic, with no network, in English only, as the
- * rest of the offline study partner is.
+ * the stuck starter, in English, as the rest of the offline study partner is;
+ * and the six China turns, in Simplified Chinese (the speaking turn in
+ * English). Deterministic, with no network.
  */
 
 const PLAIN_WORDS: [RegExp, string][] = [
@@ -147,6 +148,265 @@ function starter(text: string, hint: string | null | undefined): string {
   return `${lead}What does the question ask you to find? Write down what you know before you try.${hint ? ` Hint: ${hint}` : ""}`;
 }
 
+/* ------------------------------------------------- the six China turns */
+
+/**
+ * The offline replies to the six China coaching turns. They ask about what
+ * the student brought and never supply a reading, a rewrite, a right answer
+ * or a plan. The student's first name is never used, and no reply throws,
+ * whatever the text.
+ */
+
+/** Things a line of classical poetry often names. One is pointed at; none is interpreted. */
+const POETRY_IMAGES = new Set(
+  "月山水风雪花鸟云雨夜日春秋柳草树江河海星灯烟霜露雁马酒窗船桥竹梅菊莲燕莺蛙蝉鱼鹤鸥鹭帆舟钟笛琴剑镜帘烛杯泪城关塞沙冰霞影光声歌舞啼鸣泉溪湖岸岭峰原野林枝叶荷桃李杏梨松枫桐蜂蝶猿虎鸡鸭鹅牛羊兔犬蛇龙车鼓旗尘漠虹色音曲雾".split(""),
+);
+
+function poetry(text: string): string {
+  const image = [...text].find((char) => POETRY_IMAGES.has(char));
+  const lead = image ? `这一句里有“${image}”。` : "先不急着看解释。";
+  return `${lead}读这一句时，你眼前出现了怎样的画面？诗人写这一句时可能是什么心情？`;
+}
+
+/** Words that often stand in for a more exact one: they pick the sentence the language question quotes. */
+const VAGUE_WORDS = [
+  "很",
+  "非常",
+  "特别",
+  "真的",
+  "然后",
+  "接着",
+  "我觉得",
+  "许多",
+  "很多",
+  "一些",
+  "东西",
+  "事情",
+  "高兴",
+  "开心",
+  "难过",
+  "漂亮",
+  "好看",
+];
+
+function quote(text: string, max = 24): string {
+  return `“${clip(text, max)}”`;
+}
+
+function vagueScore(sentence: string): number {
+  return VAGUE_WORDS.filter((word) => sentence.includes(word)).length * 100 + [...sentence].length;
+}
+
+function essay(text: string): string {
+  const sentences = text
+    .split(/[。！？!?；;\n]+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  if (sentences.length === 0) {
+    return "这一段还看不出内容。你最想让读者知道什么？这一段可以分成几层意思，先写哪一层？哪个词可以换成更准确的说法？";
+  }
+  const first = quote(sentences[0]);
+  // With several sentences the first and the last are quoted; with one, the same sentence is.
+  const structure =
+    sentences.length === 1
+      ? `结构：这一段只有${first}一句。它可以分成几层意思？先写哪一层？`
+      : `结构：结尾是${quote(sentences[sentences.length - 1])}。这几层意思的顺序，怎么排读起来更清楚？`;
+  // The first sentence with the most general words, or the longest one.
+  const language = sentences.reduce((best, sentence) => (vagueScore(sentence) > vagueScore(best) ? sentence : best));
+  return `内容：开头是${first}。你最想让读者知道什么？${structure}语言：${quote(language)}这一句里，哪个词可以换成更准确的说法？`;
+}
+
+function wrongAnswer(): string {
+  return "先别急着看答案。这道题错在哪一类：知识、方法、审题、计算，还是习惯？再回想一下，是哪一步漏掉了，或者想错了？";
+}
+
+/** Everyday topics: one sentence that keeps the exchange going when the student's sentence is about one. */
+const SPEAKING_TOPICS: [RegExp, string][] = [
+  [/\b(?:football|basketball|soccer|volleyball|tennis|swim|swimming|run|running|sport|sports|exercise)\b/i, "Sport is something many people enjoy talking about."],
+  [/\b(?:music|song|songs|guitar|piano|drum|drums|violin|sing|singing|band)\b/i, "Music is a topic with a lot to share."],
+  [/\b(?:food|eat|eating|cook|cooking|meal|breakfast|lunch|dinner|pizza|noodles|rice)\b/i, "Food is an easy topic to keep talking about."],
+  [/\b(?:school|class|classes|teacher|teachers|homework|exam|exams|test|subject|english|math|history)\b/i, "School life gives you plenty to talk about."],
+  [/\b(?:family|parents|parent|father|mother|dad|mum|mom|brother|sister|grandma|grandpa)\b/i, "Family is a topic most people have something to say about."],
+  [/\b(?:book|books|read|reading|story|stories|novel)\b/i, "Books give you a lot to talk about."],
+  [/\b(?:film|films|movie|movies|watch|watching|tv|television)\b/i, "Movies and TV are easy to keep a conversation going on."],
+  [/\b(?:weekend|holiday|holidays|vacation|travel|trip|camp|camping)\b/i, "Trips and holidays make for a good conversation."],
+  [/\b(?:dog|dogs|cat|cats|pet|pets|animal|animals)\b/i, "Animals are a favorite topic for many people."],
+  [/\b(?:weather|rain|rainy|snow|snowy|sunny|wind|windy)\b/i, "The weather always gives you something to say."],
+  [/\b(?:friend|friends|game|games|computer)\b/i, "Games with friends are a good thing to describe."],
+];
+
+/** General words a speaker can often replace with a more exact one. */
+const GENERAL_ENGLISH = new Set([
+  "good",
+  "bad",
+  "nice",
+  "big",
+  "small",
+  "very",
+  "really",
+  "lot",
+  "lots",
+  "thing",
+  "things",
+  "stuff",
+  "happy",
+  "sad",
+  "fun",
+  "like",
+  "love",
+  "hate",
+  "go",
+  "went",
+  "do",
+  "did",
+  "make",
+  "made",
+  "get",
+  "got",
+  "say",
+  "said",
+  "walk",
+  "run",
+  "eat",
+  "play",
+  "see",
+  "look",
+  "great",
+  "cool",
+  "okay",
+  "ok",
+  "interesting",
+  "important",
+  "beautiful",
+  "pretty",
+]);
+
+function speaking(text: string): string {
+  const topic = SPEAKING_TOPICS.find(([pattern]) => pattern.test(text))?.[1] ?? "That is a clear start to the exchange.";
+  const words = text.match(/[A-Za-z']+/g) ?? [];
+  // A general word if there is one; otherwise the longest word, and the first of those.
+  const general = words.find((word) => GENERAL_ENGLISH.has(word.toLowerCase()));
+  const longest = words.reduce((best, word) => (word.length > best.length ? word : best), words[0] ?? "");
+  const word = clip(general ?? longest, 24);
+  if (!word) return `${topic} Which word in your sentence would you like to say in another way?`;
+  const question = general
+    ? `The word “${word}” is a general one: which more exact word could take its place?`
+    : `One word to look at is “${word}”: how else could you say it in that sentence?`;
+  return `${topic} ${question}`;
+}
+
+/**
+ * Common characters, each checked by hand: the two parts it is written
+ * with, its radical (one of the two parts), its structure and a character it
+ * is easily confused with. A character that is not here is sent to a
+ * dictionary.
+ */
+type HanziStructure = "左右" | "上下" | "半包围" | "全包围";
+
+const HANZI_ROWS: [string, string, string, string, HanziStructure, string][] = [
+  ["明", "日", "月", "日", "左右", "朋"],
+  ["休", "亻", "木", "亻", "左右", "体"],
+  ["妈", "女", "马", "女", "左右", "吗"],
+  ["吗", "口", "马", "口", "左右", "妈"],
+  ["好", "女", "子", "女", "左右", "如"],
+  ["晴", "日", "青", "日", "左右", "睛"],
+  ["睛", "目", "青", "目", "左右", "晴"],
+  ["清", "氵", "青", "氵", "左右", "晴"],
+  ["请", "讠", "青", "讠", "左右", "清"],
+  ["情", "忄", "青", "忄", "左右", "晴"],
+  ["棵", "木", "果", "木", "左右", "颗"],
+  ["课", "讠", "果", "讠", "左右", "棵"],
+  ["河", "氵", "可", "氵", "左右", "何"],
+  ["何", "亻", "可", "亻", "左右", "河"],
+  ["喝", "口", "曷", "口", "左右", "渴"],
+  ["渴", "氵", "曷", "氵", "左右", "喝"],
+  ["住", "亻", "主", "亻", "左右", "往"],
+  ["往", "彳", "主", "彳", "左右", "住"],
+  ["他", "亻", "也", "亻", "左右", "地"],
+  ["地", "土", "也", "土", "左右", "他"],
+  ["池", "氵", "也", "氵", "左右", "他"],
+  ["找", "扌", "戈", "扌", "左右", "我"],
+  ["孩", "子", "亥", "子", "左右", "该"],
+  ["姐", "女", "且", "女", "左右", "组"],
+  ["妹", "女", "未", "女", "左右", "味"],
+  ["浇", "氵", "尧", "氵", "左右", "烧"],
+  ["烧", "火", "尧", "火", "左右", "浇"],
+  ["钟", "钅", "中", "钅", "左右", "种"],
+  ["种", "禾", "中", "禾", "左右", "钟"],
+  ["话", "讠", "舌", "讠", "左右", "活"],
+  ["活", "氵", "舌", "氵", "左右", "话"],
+  ["歌", "哥", "欠", "欠", "左右", "哥"],
+  ["唱", "口", "昌", "口", "左右", "晶"],
+  ["听", "口", "斤", "口", "左右", "近"],
+  ["吹", "口", "欠", "口", "左右", "欢"],
+  ["红", "纟", "工", "纟", "左右", "江"],
+  ["江", "氵", "工", "氵", "左右", "红"],
+  ["抱", "扌", "包", "扌", "左右", "跑"],
+  ["玩", "王", "元", "王", "左右", "完"],
+  ["放", "方", "攵", "攵", "左右", "防"],
+  ["鸭", "甲", "鸟", "鸟", "左右", "鸦"],
+  ["鸦", "牙", "鸟", "鸟", "左右", "鸭"],
+  ["灯", "火", "丁", "火", "左右", "打"],
+  ["打", "扌", "丁", "扌", "左右", "灯"],
+  ["校", "木", "交", "木", "左右", "郊"],
+  ["桥", "木", "乔", "木", "左右", "骄"],
+  ["汽", "氵", "气", "氵", "左右", "气"],
+  ["字", "宀", "子", "宀", "上下", "学"],
+  ["花", "艹", "化", "艹", "上下", "化"],
+  ["草", "艹", "早", "艹", "上下", "早"],
+  ["早", "日", "十", "日", "上下", "草"],
+  ["爸", "父", "巴", "父", "上下", "吧"],
+  ["吧", "口", "巴", "口", "左右", "爸"],
+  ["完", "宀", "元", "宀", "上下", "玩"],
+  ["忘", "亡", "心", "心", "上下", "忙"],
+  ["忙", "忄", "亡", "忄", "左右", "忘"],
+  ["蓝", "艹", "监", "艹", "上下", "篮"],
+  ["篮", "竹", "监", "竹", "上下", "蓝"],
+  ["星", "日", "生", "日", "上下", "早"],
+  ["雷", "雨", "田", "雨", "上下", "雪"],
+  ["雪", "雨", "彐", "雨", "上下", "雷"],
+  ["芽", "艹", "牙", "艹", "上下", "牙"],
+  ["景", "日", "京", "日", "上下", "影"],
+  ["园", "囗", "元", "囗", "全包围", "圆"],
+  ["圆", "囗", "员", "囗", "全包围", "园"],
+  ["国", "囗", "玉", "囗", "全包围", "园"],
+  ["远", "元", "辶", "辶", "半包围", "园"],
+  ["近", "斤", "辶", "辶", "半包围", "听"],
+  ["间", "门", "日", "门", "半包围", "问"],
+  ["问", "门", "口", "门", "半包围", "间"],
+  ["闪", "门", "人", "门", "半包围", "问"],
+  ["医", "匚", "矢", "匚", "半包围", "区"],
+];
+
+export const HANZI_BANK: Record<string, { parts: [string, string]; radical: string; structure: HanziStructure; similar: string }> =
+  Object.fromEntries(
+    HANZI_ROWS.map(([char, first, second, radical, structure, similar]) => [
+      char,
+      { parts: [first, second] as [string, string], radical, structure, similar },
+    ]),
+  );
+
+function hanzi(text: string): string {
+  const characters = [...text.trim()].filter((char) => /[\u4e00-\u9fa5]/.test(char));
+  if (characters.length !== 1) {
+    return "一次只问一个字。请输入一个汉字，再来问它的部首、结构和形近字。";
+  }
+  const char = characters[0];
+  const entry = HANZI_BANK[char];
+  if (!entry) {
+    return "这个字不在离线字表里，请先查字典。它的部首是什么？是什么结构？有没有和它长得很像、容易写混的字？笔顺也以字典为准。";
+  }
+  const [first, second] = entry.parts;
+  const other = entry.structure === "左右" ? "上下" : "左右";
+  // The radical is asked for as a choice between the two parts, and the structure as a choice too:
+  // the bank is there to ask a question the student can answer, not to give the answer.
+  return `“${char}”由“${first}”和“${second}”组成。它的部首是“${first}”还是“${second}”？是${entry.structure}结构还是${other}结构？它和“${entry.similar}”长得很像，写的时候哪里最容易混？笔顺以字典为准。`;
+}
+
+function reviewPlan(): string {
+  return "先别急着排时间表。把这次要复习的内容分成三部分，哪一部分最弱？每天给这三部分各留多少时间？先说最弱的那一部分怎么安排。";
+}
+
 export function demoCoachReply(input: TutorReplyInput): TutorReplyOutput {
   const text = input.message.trim();
   let reply: string;
@@ -165,6 +425,24 @@ export function demoCoachReply(input: TutorReplyInput): TutorReplyOutput {
       break;
     case "stuck_starter":
       reply = starter(text, input.hint);
+      break;
+    case "cn_coach_poetry":
+      reply = poetry(text);
+      break;
+    case "cn_coach_essay":
+      reply = essay(text);
+      break;
+    case "cn_coach_wrong_answer":
+      reply = wrongAnswer();
+      break;
+    case "cn_coach_speaking":
+      reply = speaking(text);
+      break;
+    case "cn_coach_hanzi":
+      reply = hanzi(text);
+      break;
+    case "cn_coach_review_plan":
+      reply = reviewPlan();
       break;
     default:
       reply = "What have you tried so far?";

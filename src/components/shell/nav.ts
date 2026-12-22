@@ -5,6 +5,7 @@ import {
   FileText,
   House,
   Info,
+  Languages,
   LayoutDashboard,
   Lightbulb,
   Mail,
@@ -44,6 +45,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/teacher/tutor", labelKey: "nav.spaces", icon: Bot },
     { href: "/teacher/messages", labelKey: "nav.messages", icon: Mail },
     { href: "/teacher/forms", labelKey: "nav.forms", icon: FileText },
+    { href: "/teacher/china", labelKey: "nav.chinaTeacher", icon: Languages },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
   parent: [
@@ -51,6 +53,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/parent/messages", labelKey: "nav.messages", icon: Mail },
     { href: "/parent/ai-info", labelKey: "nav.aiInfo", icon: Info },
     { href: "/parent/forms", labelKey: "nav.forms", icon: FileText },
+    { href: "/parent/china", labelKey: "nav.chinaParent", icon: Languages },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
   leader: [
@@ -61,6 +64,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/leader/briefings", labelKey: "nav.briefings", icon: Presentation },
     { href: "/leader/announcements", labelKey: "nav.announcements", icon: Megaphone },
     { href: "/leader/forms", labelKey: "nav.forms", icon: FileText },
+    { href: "/leader/china", labelKey: "nav.chinaLeader", icon: Languages },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
 };

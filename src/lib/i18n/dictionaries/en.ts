@@ -7,6 +7,20 @@ import { classroom } from "../features/classroom";
 import { family } from "../features/family";
 import { parent } from "../features/parent";
 import { leader } from "../features/leader";
+import { china } from "../features/china";
+import { cnPrep } from "../features/cn-prep";
+import { cnHomework } from "../features/cn-homework";
+import { cnChinese } from "../features/cn-chinese";
+import { cnStem } from "../features/cn-stem";
+import { cnEnglish } from "../features/cn-english";
+import { cnExam } from "../features/cn-exam";
+import { cnResearch } from "../features/cn-research";
+import { cnHomeroom } from "../features/cn-homeroom";
+import { cnFamily } from "../features/cn-family";
+import { cnParent } from "../features/cn-parent";
+import { cnCompliance } from "../features/cn-compliance";
+import { cnWellbeing } from "../features/cn-wellbeing";
+import { cnRegion } from "../features/cn-region";
 
 /**
  * English is the source of truth. Other dictionaries must define every key;
@@ -623,6 +637,20 @@ export const en = {
   ...family.en,
   ...parent.en,
   ...leader.en,
+  ...china.en,
+  ...cnPrep.en,
+  ...cnHomework.en,
+  ...cnChinese.en,
+  ...cnStem.en,
+  ...cnEnglish.en,
+  ...cnExam.en,
+  ...cnResearch.en,
+  ...cnHomeroom.en,
+  ...cnFamily.en,
+  ...cnParent.en,
+  ...cnCompliance.en,
+  ...cnWellbeing.en,
+  ...cnRegion.en,
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

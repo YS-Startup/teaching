@@ -41,7 +41,10 @@ Playwright uses the Chromium build already installed on this machine (revision 1
 | `tools.test.ts` | Feedback drafts follow the rubric and the strengths-first structure; translation and plain-language output shape. |
 | `calendar.test.ts` | iCalendar output: text escaping, line folding (including multi-byte text), all-day end dates, wall-time-to-UTC conversion across daylight-saving changes, fallback for an unknown time zone. |
 | `feature-registry.test.ts` | Every AI feature: its name, instruction and schema; the offline answer to the sample input fits the schema and passes the validator; the validator turns away a wrong shape, including an extra key; every feature has a label and a one-line description in all three languages. |
-| `features-<area>.test.ts` | The offline answers and the validators of one area: planning, assessment, classroom, family, parent, leader, student. |
+| `features-<area>.test.ts` | The offline answers and the validators of one area: planning, assessment, classroom, family, parent, leader, student; and `features-cn-<area>.test.ts` for each of the fourteen China areas. |
+| `china.test.ts` | The rules of Chinese schooling the features rest on: stages, subjects and core competencies, the Double Reduction limits, the question-time estimate, and the wording rules for Chinese drafts about a student. |
+| `china-tools.test.ts` | Every China tool is wired end to end: a registry entry, a studio descriptor, a route on disk, sections that match its schema, and labels in all three languages. |
+| `names.test.ts` | The given name of a Chinese name written with or without a space; the name scrubber with Chinese names. |
 | `ai-route.test.ts` | The AI route helper: session and role, method, body and route parameters, domain errors, and the per-person request limit. |
 
 ## 4. Integration tests (`src/tests/integration`)
@@ -64,7 +67,7 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `ai-features.test.ts` | The first ten AI features: who is turned away, what the draft says, the audit row, and that nothing is saved. |
 | `ai-features-with-claude.test.ts` | What happens to a model's draft when the rules would not accept it as it stands. |
 | `tutor-second-look.test.ts` | The model's second look at a student message, at the time limit too, and the recap fallback. |
-| `ai-<area>.test.ts` | The routes of one area (planning, assessment, classroom, family, parent, leader, student): who is turned away, what the provider is sent, the draft, the audit row, and that nothing was saved or sent. For the student area: the coaching turns and the stuck starter with a stand-in provider. |
+| `ai-<area>.test.ts` | The routes of one area (planning, assessment, classroom, family, parent, leader, student): who is turned away, what the provider is sent, the draft, the audit row, and that nothing was saved or sent. For the student area: the coaching turns and the stuck starter with a stand-in provider. `ai-cn-<area>.test.ts` does the same for the fourteen China areas, and `ai-cn-shared.test.ts` for the facts they are given. |
 
 ## 5. End-to-end tests (`e2e`)
 
@@ -80,6 +83,7 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `responsive.spec.ts` | At 320×568, 390×844, 768×1024 and 1280×800: no horizontal page scroll, navigation reachable, primary content visible, tables rendered as cards on phones. Also the tab bar and its "More" sheet, the sidebar at desktop, the tab row at tablet, the current-page marker, and the skip link by keyboard. |
 | `accessibility.spec.ts` | axe-core scan of each main page per role (WCAG 2.2 A and AA rules), plus skip link, one `h1`, labelled controls. |
 | `ai-features.spec.ts` | One or two flows for each area of the fifty features: a draft reaches the page, is labelled as AI, and does nothing until a person acts. |
+| `china.spec.ts` | The China hubs and studios: a draft in each role, and every area listing the tools it was designed to hold. |
 
 E2E runs with one worker so that tests share a seeded database in a predictable order. Tests create
 their own records (for example a new assignment) rather than depending on another test's changes. The database

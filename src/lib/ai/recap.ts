@@ -8,6 +8,7 @@ import { demoProvider, DEMO_MODEL } from "./providers/demo";
 import { looksLikeAttempt, saysStuck } from "./scaffold";
 import { parseProblems } from "./space";
 import type { MessageRole, SpaceProblem } from "@/lib/types";
+import { firstNameOf } from "@/lib/domain/names";
 
 /**
  * The recap a student gets when a study session ends: what they did and one
@@ -77,7 +78,7 @@ function factsFor(row: RecapRow, problems: SpaceProblem[], messages: MessageRow[
   });
 
   return {
-    studentFirstName: student.name.split(" ")[0],
+    studentFirstName: firstNameOf(student.name),
     topic: row.topic,
     gradeLevel: student.gradeLevel ?? 5,
     locale: student.locale,

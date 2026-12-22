@@ -12,6 +12,13 @@ Three rules shape every feature:
 
 The school, people and messages in the demo are fictional. No claim is made that this software improves learning.
 
+The platform also carries a set of tools for **Chinese K-12 schools** (备课, 作业, 语文, 数学与科学, 英语, 考试与评价,
+教研, 班主任, 家校沟通, 家庭教育, 合规, 安全与健康, 区域与公平): lesson preparation against the 2022 curriculum standards,
+homework within the Double Reduction limits, the subjects as they are taught, examinations, the homeroom teacher's
+work, and the documents a school needs to show its AI use is lawful. They are reached from **China teaching tools**,
+**Family education** and **China compliance** in the navigation, and every draft is written in Simplified Chinese.
+See [One hundred AI features for China](docs/10-china-ai-features.md).
+
 ## Quick start
 
 Requirements: Node.js 24 or later (the app uses the built-in `node:sqlite`), and npm.
@@ -111,11 +118,12 @@ Actions are pinned to commit SHAs; Dependabot keeps the pins and the npm depende
 docs/            research, requirements, architecture, design system, testing, safety and privacy
 src/app/         pages (App Router) and API route handlers
 src/components/  UI kit, charts, shell, tutor, message, calendar and form components
-src/lib/ai/      one file per AI feature (features/), safety classifier, guardrails, hint ladder,
-                 coaching turns, providers (offline and Claude)
+src/lib/ai/      one file per AI feature (features/; the China features are in features/cn/), safety
+                 classifier, guardrails, hint ladder, coaching turns, providers (offline and Claude)
 src/lib/auth/    passwords, session tokens, access control
 src/lib/db/      schema, connection, seeded demo school
-src/lib/domain/  attendance, grades, early warning, calendar, readability (pure functions)
+src/lib/domain/  attendance, grades, early warning, calendar, readability, and the rules of Chinese K-12
+                 schooling (china.ts): stages, subjects, core competencies, homework limits (pure functions)
 src/lib/i18n/    English, Spanish and Chinese dictionaries, and one file of words per feature area
 src/lib/services/use-case functions shared by pages and API routes; the AI feature services are in ai/
 src/tests/       unit and integration tests
@@ -133,6 +141,7 @@ e2e/             Playwright specs
 7. [Tools landscape](docs/07-tools-landscape.md) — what other products automate for each role, in the US and in Chinese K-12, and what the evidence says
 8. [Top ten AI features](docs/08-ai-features.md) — the ten features added after the first release, what each sends to a model, and what each is not
 9. [Fifty more AI features](docs/09-fifty-ai-features.md) — the fifty features added for students, teachers, parents and leaders: what each does, what it sends, who decides, and how each is built
+10. [One hundred AI features for China](docs/10-china-ai-features.md) — why these hundred were chosen, what each does, what it sends, who decides, and how each is built
 
 ## Known limits
 
@@ -141,7 +150,14 @@ e2e/             Playwright specs
 - Tutor transcripts are kept for the number of days in the policy, but the purge job is not built yet.
 - AI literacy lessons are in English only; the interface and safety messages are translated. A student
   reading in another language can ask for a lesson in that language, which the offline provider cannot do.
-- The offline provider's coaching replies (word help, a restatement, the stuck starter) are in English only.
+- The offline provider's replies to the five original coaching turns (word help, a restatement, the stuck
+  starter and the others) are in English only. The six China coaching turns answer in Simplified Chinese
+  (the English-speaking one in English).
+- The China tools write their drafts in Simplified Chinese whichever language the interface is read in. The policy
+  and curriculum facts they rest on (`src/lib/domain/china.ts`) were written from the official texts as read on
+  20 December 2026 and must be checked against the current text before a school relies on a draft.
+- A compliance draft from the China tools is not legal advice. The Personal Information Protection Law, the
+  Minors Online Protection Regulations and the education-app filing rules need a reviewer qualified in Chinese law.
 - A draft is not stored: closing the page loses it, and asking again makes a new request.
 - The per-person limit on AI requests is kept in memory, so it holds per server process and resets on restart.
 - One school per deployment. Roster import, SMS delivery and single sign-on are on the roadmap.

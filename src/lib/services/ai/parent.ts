@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db/connection";
+import { firstNameOf } from "@/lib/domain/names";
 import { findUserById } from "@/lib/auth/user";
 import { addDays, todayInZone } from "@/lib/domain/dates";
 import { draftChildSummary, runFeature } from "@/lib/ai/feature-tools";
@@ -37,7 +38,7 @@ export async function summarizeChild(parent: User, studentId: string) {
     week.filter((record) => record.status === status).length;
 
   const result = await draftChildSummary({
-    childFirstName: detail.child.name.split(" ")[0],
+    childFirstName: firstNameOf(detail.child.name),
     gradeLevel: detail.child.gradeLevel,
     locale: parent.locale,
     attendance: {
@@ -65,7 +66,7 @@ export async function summarizeChild(parent: User, studentId: string) {
       solutionsShown: detail.tutor.solutionsShown7d,
     },
   });
-  return audited(parent, "child_summary", result, detail.child.name.split(" ")[0]);
+  return audited(parent, "child_summary", result, firstNameOf(detail.child.name));
 }
 
 
@@ -119,7 +120,7 @@ const ROLE_WORD: Record<Role, string> = {
 };
 
 function firstName(name: string): string {
-  return name.split(" ")[0];
+  return firstNameOf(name);
 }
 
 function requireParent(user: User): void {

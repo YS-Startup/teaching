@@ -216,6 +216,15 @@ cross-cutting X6 to X8. They add one column, `assignments.starter_level`, and no
 evaluated with students, teachers, parents or leaders, and no claim is made that any of them saves time or
 improves learning.
 
+## What came from the hundred China features
+
+One hundred more AI features were designed and built on 22 December 2026 and are described in
+[10-china-ai-features.md](./10-china-ai-features.md): 94 drafting tools and six coaching turns, in fourteen
+areas, for Chinese K-12 schools. They add no table and no column. They rest on three changes to the platform:
+Simplified Chinese patterns in the safety check, a given-name rule for Chinese names, and Chinese wording rules
+for drafts about a student. None of them is evaluated with students, teachers, parents or leaders, and no claim
+is made that any of them saves time or improves learning.
+
 ## Open questions for the school
 
 - Which grades may use the tutor, and during which hours?
