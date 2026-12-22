@@ -91,12 +91,17 @@ test.describe("school leader", () => {
 
     const row = page.getByRole("row").filter({ hasText: "Homework Helper Pilot" });
     await expect(row).toBeVisible();
+    // Retired tools are shown first, so the row stays after the save and the confirmation can be
+    // read. With them hidden, the row leaves the list the moment the save is confirmed, and the
+    // confirmation is on screen too briefly to wait for.
+    await page.getByLabel("Show retired tools").check();
     await row.getByLabel("Change status").selectOption("retired");
     // Choosing is not saving: nothing is written until Save.
     await expect(row.getByText("Status saved.")).toHaveCount(0);
     await row.getByRole("button", { name: "Save" }).click();
     await expect(row.getByText("Status saved.")).toBeVisible();
     // A retired tool leaves the list until the leader asks to see it.
+    await page.getByLabel("Show retired tools").uncheck();
     await expect(row).toHaveCount(0);
     await page.getByLabel("Show retired tools").check();
     await expect(row).toBeVisible();
