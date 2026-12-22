@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 
@@ -18,6 +18,14 @@ export function StarterLevel({ assignmentId, level }: { assignmentId: string; le
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+
+  // The page refreshes after a save and passes the new level down. Following it here keeps the
+  // "Saved." message on screen; remounting this control would take the message away before a
+  // person, or a slow reader, had seen it.
+  useEffect(() => {
+    setValue(level);
+    setSaved(level);
+  }, [level]);
 
   async function save() {
     setBusy(true);

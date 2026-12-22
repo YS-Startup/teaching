@@ -85,7 +85,7 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
       header: t("starter.teacher.label"),
       render: (row) =>
         row.status === "published" ? (
-          <StarterLevel key={`${row.id}:${row.starterLevel}`} assignmentId={row.id} level={row.starterLevel} />
+          <StarterLevel key={row.id} assignmentId={row.id} level={row.starterLevel} />
         ) : (
           <span className="text-ink-2">–</span>
         ),
