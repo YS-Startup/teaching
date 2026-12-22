@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button, inputClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Card";
@@ -23,6 +23,14 @@ function ToolStatusControl({ tool }: { tool: ApprovedToolView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+
+  // The page refreshes after a save and passes the new status down. Following it here keeps the
+  // "Status saved." message on screen; remounting this control would take the message away
+  // before a person, or a slow reader, had seen it.
+  useEffect(() => {
+    setStatus(tool.status);
+    setSavedStatus(tool.status);
+  }, [tool.status]);
 
   // The select holds a draft. Nothing is written until Save, so moving through
   // the options with the keyboard never changes the school's record.
@@ -223,7 +231,7 @@ export function ApprovedTools({ tools }: { tools: ApprovedToolView[] }) {
     },
     { key: "purpose", header: t("tools.purpose"), render: (tool) => <span className="text-ink-2">{tool.purpose}</span> },
     { key: "dataShared", header: t("tools.dataShared"), render: (tool) => tool.dataShared || "–" },
-    { key: "status", header: t("tools.status"), render: (tool) => <ToolStatusControl key={`${tool.id}:${tool.status}`} tool={tool} /> },
+    { key: "status", header: t("tools.status"), render: (tool) => <ToolStatusControl key={tool.id} tool={tool} /> },
     { key: "addedBy", header: t("tools.addedBy"), render: (tool) => tool.addedByName },
     { key: "addedOn", header: t("tools.addedOn"), render: (tool) => dateTime(tool.createdAt) },
   ];

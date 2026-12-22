@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/connection";
 import { draftSupportPlan, runFeature } from "@/lib/ai/feature-tools";
-import { addDays, daysBetween, lastSchoolDays, todayISO } from "@/lib/domain/dates";
+import { addDays, daysBetween, lastSchoolDays, todayInZone } from "@/lib/domain/dates";
 import { averagePct } from "@/lib/domain/grades";
 import { isLocale, type User } from "@/lib/types";
 import { getEarlyWarning } from "../leader";
@@ -351,7 +351,8 @@ export async function draftSafetyPatterns(actor: User) {
     .all(actor.schoolId, since) as unknown as { space: string; n: number }[];
 
   // An alert is overdue when it was raised before the previous school day began.
-  const [previousSchoolDay] = lastSchoolDays(2, todayISO());
+  // Today is the school's, not the server's: a server in another zone can be a day ahead.
+  const [previousSchoolDay] = lastSchoolDays(2, todayInZone(getSchool(actor.schoolId).timezone));
   const overdue = db
     .prepare(
       "SELECT COUNT(*) AS n FROM safety_alerts WHERE school_id = ? AND status = 'open' AND severity = 'high' AND created_at < ?",
@@ -393,10 +394,10 @@ export async function draftAttendanceOutreach(actor: User, input: { studentId: s
     throw new AiFeatureError("invalid", "This student is not flagged for attendance.");
   }
 
-  const since = addDays(todayISO(), -PERIOD_DAYS);
+  const today = todayInZone(getSchool(actor.schoolId).timezone);
   const rows = db
-    .prepare("SELECT status FROM attendance WHERE student_id = ? AND date >= ?")
-    .all(student.id, since) as unknown as { status: string }[];
+    .prepare("SELECT status FROM attendance WHERE student_id = ? AND date >= ? AND date <= ?")
+    .all(student.id, addDays(today, -PERIOD_DAYS), today) as unknown as { status: string }[];
   if (rows.length === 0) {
     throw new AiFeatureError("invalid", "There is no attendance record for the last 30 days.");
   }
@@ -491,7 +492,7 @@ export async function draftInterventionReview(actor: User, input: { studentId: s
   if (!plan) throw new AiFeatureError("not_found", "No support plan for this student.");
 
   const startedOn = plan.created_at.slice(0, 10);
-  const today = todayISO();
+  const today = todayInZone(getSchool(actor.schoolId).timezone);
   const tomorrow = addDays(today, 1);
   // Both windows are 30 days, so the two sides of the comparison are the same length.
   const afterTo = addDays(startedOn, PERIOD_DAYS) < tomorrow ? addDays(startedOn, PERIOD_DAYS) : tomorrow;

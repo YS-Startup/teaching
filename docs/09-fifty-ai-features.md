@@ -848,6 +848,15 @@ again.
 - The offline reading-level check could garble a sentence it had already split.
 - Equity questions listed program groups from the whole database, not the school.
 
+**After the first push.** CI on the first push of the fifty features failed. Two tests of the
+talking-points and report-comment features depended on the runner's time zone, and the code behind them
+took "today" from the server instead of the school and left the 30-day window open at the end. A sweep of
+every new service, test and client component for the same fault found five more: the safety-patterns,
+attendance-outreach and support-plan-review features, the child summary's week, the good-news count and the
+absence form's default date. All of them now take today from the school's time zone and bound their windows.
+Two older faults that made the same run red were fixed with them: the hand-off test dated its work from the
+runner's date, and a tool's "Status saved." message could vanish when the page refreshed.
+
 **Left as they are**
 
 - Anyone signed in can rate any feature as many times as they like. A rating carries no weight; it is a

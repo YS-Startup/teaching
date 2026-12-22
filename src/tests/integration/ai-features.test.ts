@@ -327,10 +327,10 @@ describe("child summary for a parent", () => {
 
   it("reports the week's attendance, not the term's", async () => {
     const today = todayInZone(getSchool("sch_maple").timezone);
-    const count = (since: string): number =>
-      (getDb().prepare("SELECT COUNT(*) AS n FROM attendance WHERE student_id = 'stu_maya' AND date >= ?").get(since) as { n: number }).n;
-    const week = count(addDays(today, -6));
-    const term = count("0000-01-01");
+    const count = (since: string, until: string): number =>
+      (getDb().prepare("SELECT COUNT(*) AS n FROM attendance WHERE student_id = 'stu_maya' AND date >= ? AND date <= ?").get(since, until) as { n: number }).n;
+    const week = count(addDays(today, -6), today);
+    const term = count("0000-01-01", today);
     expect(week).toBeGreaterThan(0);
     expect(term).toBeGreaterThan(week);
 

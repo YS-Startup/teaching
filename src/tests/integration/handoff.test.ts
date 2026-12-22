@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { getDb } from "@/lib/db/connection";
 import { findUserById } from "@/lib/auth/user";
-import { addDays, todayISO } from "@/lib/domain/dates";
+import { addDays, todayInZone } from "@/lib/domain/dates";
 import { en } from "@/lib/i18n/dictionaries/en";
 import { t } from "@/lib/i18n/translate";
+import { getSchool } from "@/lib/services/school";
 import { createAssignment, getClassHandoff, type ClassHandoff } from "@/lib/services/teacher";
 import { createSpace } from "@/lib/services/tutor";
 import type { Question, SpaceGuardrails } from "@/lib/types";
@@ -242,6 +243,8 @@ describe("substitute hand-off", () => {
 
   it("leaves out drafts and work that is already past due", () => {
     const teacher = findUserById(TEACHER)!;
+    // The hand-off lists work due from today in the SCHOOL's time zone, which is not the runner's.
+    const today = todayInZone(getSchool(teacher.schoolId).timezone);
     const question: Question = {
       id: "q1",
       type: "multiple_choice",
@@ -254,7 +257,7 @@ describe("substitute hand-off", () => {
       classId: CLASS,
       title: "Draft for next week",
       description: "",
-      dueDate: addDays(todayISO(), 3),
+      dueDate: addDays(today, 3),
       questions: [question],
       rubric: [],
       status: "draft",
@@ -264,7 +267,7 @@ describe("substitute hand-off", () => {
       classId: CLASS,
       title: "Already due yesterday",
       description: "",
-      dueDate: addDays(todayISO(), -1),
+      dueDate: addDays(today, -1),
       questions: [question],
       rubric: [],
       status: "published",
@@ -274,7 +277,7 @@ describe("substitute hand-off", () => {
       classId: CLASS,
       title: "Due today",
       description: "",
-      dueDate: todayISO(),
+      dueDate: today,
       questions: [question],
       rubric: [],
       status: "published",

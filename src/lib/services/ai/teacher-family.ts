@@ -207,8 +207,8 @@ function goodNewsFacts(studentId: string, teacherId: string, today: string): Goo
     .get(studentId, `${addDays(today, -7)}T00:00:00.000Z`) as { seconds: number };
 
   const present = db
-    .prepare("SELECT COUNT(*) AS n FROM attendance WHERE student_id = ? AND date >= ? AND status = 'present'")
-    .get(studentId, addDays(today, -30)) as { n: number };
+    .prepare("SELECT COUNT(*) AS n FROM attendance WHERE student_id = ? AND date >= ? AND date <= ? AND status = 'present'")
+    .get(studentId, addDays(today, -30), today) as { n: number };
 
   const facts: GoodNewsFact[] = [];
   if (comments.length > 0) facts.push({ kind: "feedback", comments });

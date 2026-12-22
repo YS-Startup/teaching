@@ -30,7 +30,9 @@ export async function summarizeChild(parent: User, studentId: string) {
   // The summary is about the week, so the attendance it reports is the week's
   // (today and the six days before), not the term's. The child's page shows the
   // last 20 school days, which covers it.
-  const week = detail.attendance.recent.filter((record) => record.date >= addDays(today, -6));
+  const week = detail.attendance.recent.filter(
+    (record) => record.date >= addDays(today, -6) && record.date <= today,
+  );
   const daysWith = (status: AttendanceStatus): number =>
     week.filter((record) => record.status === status).length;
 

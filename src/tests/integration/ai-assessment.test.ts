@@ -12,8 +12,9 @@ import { resetAiRateLimit } from "@/lib/ai-route";
 import { demoProvider } from "@/lib/ai/providers/demo";
 import { findUserById } from "@/lib/auth/user";
 import { getDb } from "@/lib/db/connection";
-import { addDays, todayISO } from "@/lib/domain/dates";
+import { addDays, todayISO, todayInZone } from "@/lib/domain/dates";
 import type { FeedbackFlag } from "@/lib/domain/feedback-language";
+import { getSchool } from "@/lib/services/school";
 import { createAssignment } from "@/lib/services/teacher";
 import type { ItemCheck } from "@/lib/ai/features/item-check";
 import type { PracticeDraft } from "@/lib/ai/features/reteach-practice";
@@ -22,6 +23,20 @@ import type { Question, Role, RubricCriterion, User } from "@/lib/types";
 
 useTestDb();
 beforeEach(() => resetAiRateLimit());
+
+/** The school's time zone, and its today: the runner's own date can be a day ahead. */
+function schoolToday(): string {
+  return todayInZone(getSchool(findUserById(ACCOUNTS.teacher.id)!.schoolId).timezone);
+}
+
+/** What the attendance record holds for a student over the last 30 days, counted from the school's today. */
+function attendanceLast30Days(studentId: string): { present: number; absent: number; late: number; excused: number } {
+  const rows = getDb()
+    .prepare("SELECT status, COUNT(*) AS n FROM attendance WHERE student_id = ? AND date >= ? AND date <= ? GROUP BY status")
+    .all(studentId, addDays(schoolToday(), -30), schoolToday()) as unknown as { status: string; n: number }[];
+  const counts: Record<string, number> = Object.fromEntries(rows.map((row) => [row.status, row.n]));
+  return { present: counts.present ?? 0, absent: counts.absent ?? 0, late: counts.late ?? 0, excused: counts.excused ?? 0 };
+}
 
 interface AiBody<T> {
   data: T;
@@ -595,6 +610,17 @@ describe("conference talking points", () => {
     expect((await call(conferencePoints, url, "cls_g5math", body)).status).toBe(200);
   });
 
+  it("counts the last 30 days from the school's today, not the server's", async () => {
+    // A record dated after the school's today is outside the window, even when the server is already on that date.
+    const before = attendanceLast30Days("stu_maya");
+    getDb()
+      .prepare("INSERT OR REPLACE INTO attendance (student_id, date, status, note) VALUES ('stu_maya', ?, 'present', NULL)")
+      .run(addDays(schoolToday(), 1));
+    const { payload } = await sentToProvider(() => call(conferencePoints, url, "cls_g5math", body));
+    expect((payload as { attendance: unknown }).attendance).toEqual(before);
+    expect(before.present).toBeGreaterThan(0);
+  });
+
   it("sends a first name and counts, with no risk level, behaviour or score", async () => {
     const before = counts();
     const { response, payload } = await sentToProvider(() => call(conferencePoints, url, "cls_g5math", body));
@@ -602,7 +628,7 @@ describe("conference talking points", () => {
     expect(payload).toEqual({
       studentFirstName: "Maya",
       gradeLevel: 5,
-      attendance: { present: 21, absent: 0, late: 0, excused: 0 },
+      attendance: attendanceLast30Days("stu_maya"),
       work: { turnedIn: 2, missing: 0, dueSoon: 3 },
       feedback: [
         "Maya showed a good understanding of equivalent fractions. Next step: draw a quick picture or number line for the next problem.",
@@ -653,7 +679,10 @@ describe("report comment", () => {
     expect(payload).toMatchObject({ studentFirstName: "Maya", gradeLevel: 5, subject: "Math", studyPartnerMinutes: 14 });
     expectNoFullName(payload);
     expectNoFullName(result.data);
-    expect(result.data.comment).toContain("In math this term, Maya was at school on 21 of the last 21 school days.");
+    const attendance = attendanceLast30Days("stu_maya");
+    const atSchool = attendance.present + attendance.late;
+    const days = atSchool + attendance.absent + attendance.excused;
+    expect(result.data.comment).toContain(`In math this term, Maya was at school on ${atSchool} of the last ${days} school days.`);
     expect(result.data.strengths).toBe("Maya showed a good understanding of equivalent fractions.");
     expect(result.data.nextStep).toBe("Draw a quick picture or number line for the next problem.");
     expect(result.flags).toEqual([]);

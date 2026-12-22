@@ -17,7 +17,8 @@ import { HomeActivities } from "@/components/parent/HomeActivities";
 import { TermProgress } from "@/components/parent/TermProgress";
 import { FeedbackTranslation } from "@/components/parent/FeedbackTranslation";
 import { ConsentSwitch } from "../../ConsentSwitch";
-import { todayISO } from "@/lib/domain/dates";
+import { todayInZone } from "@/lib/domain/dates";
+import { getSchool } from "@/lib/services/school";
 
 export default async function ParentChildPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePageUser(["parent"]);
@@ -81,7 +82,7 @@ export default async function ParentChildPage({ params }: { params: Promise<{ id
         <section aria-labelledby="absence-heading">
           <Card>
             <CardHeader title={<span id="absence-heading">{t("parent.reportAbsence")}</span>} />
-            <AbsenceForm studentId={child.child.id} defaultDate={todayISO()} />
+            <AbsenceForm studentId={child.child.id} defaultDate={todayInZone(getSchool(user.schoolId).timezone)} />
             {child.absenceReports.length > 0 ? (
               <ul className="mt-4 space-y-2 border-t border-line pt-3">
                 {child.absenceReports.map((report) => (

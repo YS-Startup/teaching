@@ -246,9 +246,9 @@ describe("good news message", () => {
     const present = (
       db
         .prepare(
-          "SELECT COUNT(*) AS n FROM attendance WHERE student_id = 'stu_maya' AND status = 'present' AND date >= ?",
+          "SELECT COUNT(*) AS n FROM attendance WHERE student_id = 'stu_maya' AND status = 'present' AND date >= ? AND date <= ?",
         )
-        .get(addDays(today, -30)) as { n: number }
+        .get(addDays(today, -30), today) as { n: number }
     ).n;
     const feedback = body.facts.find((fact) => fact.kind === "feedback");
     expect(feedback?.comments).toHaveLength(2);

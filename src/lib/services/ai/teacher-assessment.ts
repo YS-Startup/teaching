@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db/connection";
-import { addDays, todayISO } from "@/lib/domain/dates";
+import { addDays, todayInZone } from "@/lib/domain/dates";
 import { findFeedbackFlags, reviseFeedback, type FeedbackFlag } from "@/lib/domain/feedback-language";
 import { gradeAnswer } from "@/lib/domain/grades";
 import { checkFeedback, draftAssignmentReport, runFeature } from "@/lib/ai/feature-tools";
@@ -8,6 +8,7 @@ import { findItemIssues } from "@/lib/ai/features/item-check";
 import type { StudentTermFacts } from "@/lib/ai/features/conference-points";
 import type { PracticeQuestion } from "@/lib/ai/features/reteach-practice";
 import { times } from "@/lib/ai/features/shared";
+import { getSchool } from "../school";
 import { getClassDetail, getSubmissionForTeacher, validateQuestions } from "../teacher";
 import type { Question, RubricCriterion, User } from "@/lib/types";
 import { AiFeatureError, audited } from "./core";
@@ -573,15 +574,16 @@ function studentFacts(teacher: User, classId: string, studentId: string): Studen
   if (!student) throw new AiFeatureError("not_found", "Student not found in this class.");
   const db = getDb();
 
+  // Today is the school's, not the server's: a server in another zone can be a day ahead.
+  const today = todayInZone(getSchool(teacher.schoolId).timezone);
   const attendance = { present: 0, absent: 0, late: 0, excused: 0 };
   const attendanceRows = db
-    .prepare("SELECT status, COUNT(*) AS n FROM attendance WHERE student_id = ? AND date >= ? GROUP BY status")
-    .all(studentId, addDays(todayISO(), -30)) as unknown as { status: string; n: number }[];
+    .prepare("SELECT status, COUNT(*) AS n FROM attendance WHERE student_id = ? AND date >= ? AND date <= ? GROUP BY status")
+    .all(studentId, addDays(today, -30), today) as unknown as { status: string; n: number }[];
   for (const row of attendanceRows) {
     if (row.status in attendance) attendance[row.status as keyof typeof attendance] = row.n;
   }
 
-  const today = todayISO();
   const soon = addDays(today, 7);
   const work = { turnedIn: 0, missing: 0, dueSoon: 0 };
   const workRows = db
