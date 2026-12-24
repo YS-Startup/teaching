@@ -285,6 +285,71 @@ CREATE TABLE IF NOT EXISTS approved_tools (
 );
 CREATE INDEX IF NOT EXISTS idx_approved_tools_school ON approved_tools(school_id, status);
 
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id TEXT PRIMARY KEY,
+  school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  agent TEXT NOT NULL,
+  actor_id TEXT NOT NULL REFERENCES users(id),
+  actor_role TEXT NOT NULL,
+  -- What the person typed to start the run, with personal details taken out.
+  goal TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  -- The ids of the class, assignment or student the run works on.
+  target_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL CHECK (status IN ('running','needs_approval','done','failed')) DEFAULT 'running',
+  provider TEXT NOT NULL DEFAULT '',
+  model TEXT,
+  -- The tools the run may call, by rule, in the agent's order.
+  plan_json TEXT NOT NULL DEFAULT '{"tools":[]}',
+  -- The Pi agent transcript: what the model has seen and written, as JSON.
+  transcript_json TEXT NOT NULL DEFAULT '[]',
+  -- Tool calls the model made that did not run; they count toward the run's tool budget.
+  blocked_calls INTEGER NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT '',
+  error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_runs_actor ON agent_runs(actor_id, created_at);
+
+CREATE TABLE IF NOT EXISTS agent_steps (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  -- 'repair' is a second run of a tool, asked for by a check that failed.
+  kind TEXT NOT NULL CHECK (kind IN ('tool','repair')),
+  tool TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('done','skipped','failed','superseded')),
+  provider TEXT NOT NULL DEFAULT '',
+  model TEXT,
+  fallback INTEGER NOT NULL DEFAULT 0,
+  -- The notes the step was given: the person's, the model's note for the call, and what earlier steps produced.
+  notes TEXT NOT NULL DEFAULT '',
+  data_json TEXT,
+  figures_json TEXT NOT NULL DEFAULT '{}',
+  checks_json TEXT NOT NULL DEFAULT '[]',
+  -- Why a step was skipped or failed.
+  message TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL,
+  ended_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_steps_run ON agent_steps(run_id, position);
+
+CREATE TABLE IF NOT EXISTS agent_actions (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  -- Exactly what would happen if a person approved it.
+  payload_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('proposed','approved','rejected')) DEFAULT 'proposed',
+  result_json TEXT,
+  decided_by TEXT REFERENCES users(id),
+  decided_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_actions_run ON agent_actions(run_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_actions_run_kind ON agent_actions(run_id, kind);
+
 CREATE TABLE IF NOT EXISTS early_warning_reviews (
   id TEXT PRIMARY KEY,
   school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,

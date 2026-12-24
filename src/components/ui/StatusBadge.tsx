@@ -70,6 +70,15 @@ const STATUS: Record<string, { tone: Tone; icon: LucideIcon }> = {
   closed: { tone: "neutral", icon: CircleStop },
   high: { tone: "critical", icon: OctagonAlert },
   low: { tone: "warn", icon: TriangleAlert },
+  // An agent's run, its steps and what it proposes.
+  running: { tone: "info", icon: Radio },
+  needs_approval: { tone: "warn", icon: Clock },
+  done: { tone: "good", icon: CircleCheckBig },
+  failed: { tone: "critical", icon: OctagonAlert },
+  skipped: { tone: "neutral", icon: CircleDashed },
+  superseded: { tone: "neutral", icon: FilePenLine },
+  proposed: { tone: "warn", icon: Clock },
+  rejected: { tone: "neutral", icon: CircleStop },
 };
 
 /**

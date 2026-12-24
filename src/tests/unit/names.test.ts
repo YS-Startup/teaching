@@ -64,3 +64,16 @@ describe("the name scrubber with Chinese names", () => {
     expect(scrub("Maya Lin and Sofia Martinez and Lin")).toBe("Maya and [name] and [name]");
   });
 });
+
+describe("a name that cannot be shortened", () => {
+  it("is covered whole even when the person may be named", () => {
+    // A name with a separator is not a Chinese name the given-name rule knows, and a single
+    // token has no part to take a first name from: neither leaves a name that may be kept.
+    const scrub = nameScrubber([
+      { name: "阿卜杜拉·买买提", keepFirst: true },
+      { name: "Maya", keepFirst: true },
+      { name: "王芳", keepFirst: false },
+    ]);
+    expect(scrub("阿卜杜拉·买买提的作业，Maya 的作业，王芳的作业")).toBe("[name]的作业，[name] 的作业，[name]的作业");
+  });
+});

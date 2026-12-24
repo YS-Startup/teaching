@@ -46,7 +46,10 @@ export function nameScrubber(
     if (parts.length === 0) continue;
     const [first, ...rest] = parts;
     if (!replacements.has(full)) {
-      replacements.set(full, own ?? (person.keepFirst ? first : "[name]"));
+      // A first name that is the whole name (one token) is not a name that may stay: only a
+      // name with a part left out may be kept.
+      const keep = person.keepFirst && first.toLowerCase() !== full;
+      replacements.set(full, own ?? (keep ? first : "[name]"));
     }
     // A part of a name takes the whole name's replacement when it has one ("Mr. Okafor" becomes
     // "the teacher"), so that a role word reads the same wherever the name is used.
@@ -91,6 +94,17 @@ export function schoolScrubber(
  * these are covered here.
  */
 export const LOCAL_PHONE = /(?<![\d-])\d{3}[-.\s]\d{4}(?![\d-])/g;
+
+/**
+ * Text a model wrote (a tool-call note, a summary, the assistant's text in
+ * the stored transcript) made safe to keep and pass on: contact details and
+ * every name in the school are taken out, except that one person's first name
+ * may stay. The same redaction as a person's own text.
+ */
+export function modelTextScrubber(schoolId: string, keepFirstOf: string | null = null): (text: string) => string {
+  const scrub = schoolScrubber(schoolId, keepFirstOf);
+  return (text) => scrub(redactPii(text).text).replace(LOCAL_PHONE, "[phone number]");
+}
 
 /** Text from a family or a student, ready to be sent: details removed, one line, capped. */
 export function cleanText(text: string, scrub: NameScrubber, max: number): string {

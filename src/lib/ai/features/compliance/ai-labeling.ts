@@ -36,6 +36,9 @@ export interface AiLabelingInput {
 
 /** The Chinese name of each feature, so the scheme reads like a school's own document. */
 export const FEATURE_NAMES: Record<string, string> = {
+  // An agent's own two model calls. Its drafting steps are recorded under the tools they call.
+  agent_start: "智能体启动",
+  agent_finish: "智能体小结",
   tutor: "学习伙伴",
   lesson_plan: "课时计划",
   quiz: "测验",

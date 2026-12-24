@@ -21,6 +21,12 @@ They are reached from **Teaching tools**, **Family education** and **School oper
 every draft is written in the language of the school's system.
 See [One hundred more AI features](docs/10-one-hundred-ai-features.md).
 
+Ten **AI agents** sit on top of those tools, on the **Pi agent core** (https://pi.dev): the model sees the school's
+drafting tools declared as tools, calls them, reads each draft and stops with a pack to review. It never sends, saves
+or publishes on its own: three of the ten end by proposing one action, which happens only when the person who started
+the run approves it. Offline, the same agent loop runs with Pi's offline model. They are reached from **AI agents**
+in the navigation, for teachers, parents and leaders. See [Ten AI agents](docs/11-ai-agents.md).
+
 ## Quick start
 
 Requirements: Node.js 24 or later (the app uses the built-in `node:sqlite`), and npm.
@@ -121,7 +127,8 @@ docs/            research, requirements, architecture, design system, testing, s
 src/app/         pages (App Router) and API route handlers
 src/components/  UI kit, charts, shell, tutor, message, calendar and form components
 src/lib/ai/      one file per AI feature (features/; the tools of the hundred are in features/<area>/), safety
-                 classifier, guardrails, hint ladder, coaching turns, providers (offline and Claude)
+                 classifier, guardrails, hint ladder, coaching turns, providers (offline and Claude), and
+                 agents/ (the ten agents as data, their checks and notes, and their Pi core)
 src/lib/auth/    passwords, session tokens, access control
 src/lib/db/      schema, connection, seeded demo school
 src/lib/domain/  attendance, grades, early warning, calendar, readability, names, and school systems
@@ -144,12 +151,14 @@ e2e/             Playwright specs
 8. [Top ten AI features](docs/08-ai-features.md) — the ten features added after the first release, what each sends to a model, and what each is not
 9. [Fifty more AI features](docs/09-fifty-ai-features.md) — the fifty features added for students, teachers, parents and leaders: what each does, what it sends, who decides, and how each is built
 10. [One hundred more AI features](docs/10-one-hundred-ai-features.md) — the school system the tools run on, why the hundred were chosen, what each does, what it sends, who decides, and how each is built
+11. [Ten AI agents](docs/11-ai-agents.md) — what an agent is, the ten, how a run works and what bounds it, the three proposals, what is stored, and the limits
 
 ## Known limits
 
 - The safety classifier is pattern-based. It is a floor, not a complete classifier.
 - A real deployment needs a data privacy agreement, a district AI policy, a named safeguarding lead and legal review.
-- Tutor transcripts are kept for the number of days in the policy, but the purge job is not built yet.
+- Tutor transcripts are kept for the number of days in the policy, but the purge job is not built yet. An
+  agent's run past that period is deleted when someone opens the agents page, not by a job.
 - AI literacy lessons are in English only; the interface and safety messages are translated. A student
   reading in another language can ask for a lesson in that language, which the offline provider cannot do.
 - The offline provider's replies to the five original coaching turns (word help, a restatement, the stuck
@@ -162,6 +171,12 @@ e2e/             Playwright specs
 - A compliance draft is not legal advice. For a school on the Chinese system, the Personal Information Protection
   Law, the Minors Online Protection Regulations and the education-app filing rules need a reviewer qualified in
   Chinese law.
-- A draft is not stored: closing the page loses it, and asking again makes a new request.
+- A single tool's draft is not stored: closing the page loses it, and asking again makes a new request. An
+  agent's run is stored, so that a person can come back to it and decide on what it proposed.
+- An agent's steps advance one model turn per request from the browser, and there is no background worker. A page
+  closed mid-run leaves the run unfinished; one left taking turns for more than 20 minutes is closed when its person
+  comes back to it.
+- The agents' loop is Pi's and the same offline or with a configured model; the configured (Anthropic) model path is
+  tested for configuration, fallback and with a scripted model, not against the live API from the build machine.
 - The per-person limit on AI requests is kept in memory, so it holds per server process and resets on restart.
 - One school per deployment. Roster import, SMS delivery and single sign-on are on the roadmap.

@@ -11,6 +11,7 @@
 | Database | SQLite through Node's built-in `node:sqlite` | One file, no native build, SQL transactions, runs in tests against a temporary file. |
 | Auth | Email and password (scrypt), HMAC-signed HTTP-only cookie | No external dependency; role is part of the signed payload. |
 | AI | One `AiProvider` interface with two implementations: a deterministic offline provider and Claude (`@anthropic-ai/sdk`, model `claude-opus-5-5`) | The app runs and is tested without network or credentials; a real model is a configuration change. |
+| AI agents | Pi's agent core: `@earendil-works/pi-agent-core` 1.11.0 and `@earendil-works/pi-ai` 1.11.0 (MIT) | The agent loop, native tool calling and transcript are Pi's; the model is Anthropic's through `pi-ai` or `pi-ai`'s offline faux provider, so a run is the same loop offline. |
 | Icons | `lucide-react` | Small, tree-shaken, consistent stroke icons. |
 | Unit and integration tests | Vitest 5 | Fast, TypeScript-native, shares the app's module resolution. |
 | End-to-end tests | Playwright 1.63 (Chromium) with `@axe-core/playwright` | Real browser, real viewport sizes, automated accessibility checks. |
@@ -33,6 +34,7 @@ src/
     ai/                     # safety, guardrails, hint ladder, coaching turns, runner, recap, providers (offline and Claude)
       features/             # one file per AI feature: types, schema, instruction, validator, offline answer
         <area>/            # the tools of the hundred, one directory per area
+      agents/               # the ten agents as data: registry, checks, notes; and core (Pi: prompts, offline and Anthropic cores)
       providers/            # demo.ts, claude.ts, demo-features.ts, demo-coach.ts
     auth/                   # password, session token, current user, RBAC
     db/                     # connection, schema, seed
@@ -43,6 +45,7 @@ src/
                             # (school, student, teacher, parent, leader, tutor, messages,
                             #  announcements, signals, forms, governance, calendar)
       ai/                   # the AI feature services, one file per area; ai.ts re-exports them
+        agents/            # an agent's run: adapters (what each agent reads and calls), steps, proposals
     ai-route.ts             # aiRoute: session, role, rate limit, body, errors for every AI endpoint
     ai-literacy.ts  page-context.ts
   tests/
@@ -91,6 +94,9 @@ added later. Main entities carry a `sourced_id` column for an external system's 
 | `form_responses` | A parent's signed response | (`form_id`, `student_id`, `parent_id`) unique, `answers_json`, `signed_name`, `signed_at` |
 | `approved_tools` | Inventory of AI tools the school has approved | `purpose`, `data_shared`, `status` (approved, under_review, retired), `notes` (staff only) |
 | `early_warning_reviews` | An educator's decision about a flag | `decision` (no_action, action_taken), `reason`, `level_at_review`, `factors_json` |
+| `agent_runs` | One run of an AI agent, owned by the person who started it | `agent`, `actor_id`, `goal`, `notes`, `target_json`, `status` (running, needs_approval, done, failed), `plan_json` (the tools the run may call), `transcript_json` (the Pi transcript), `summary`, `error` |
+| `agent_steps` | One step of a run: a tool, or a correction | `run_id`, `position`, `kind` (tool, repair), `tool`, `status` (done, skipped, failed, superseded), `notes`, `data_json`, `figures_json`, `checks_json` |
+| `agent_actions` | What an agent proposed and what the person decided | `run_id`, `kind`, `payload_json`, `status` (proposed, approved, rejected), `result_json`, `decided_by` |
 
 Rules enforced in code and tests:
 
@@ -110,6 +116,7 @@ Rules enforced in code and tests:
 - What a student types into a stuck starter is not stored. Only the number of helps is recorded, in the audit log.
 - A coaching turn in a session is stored in the transcript with `meta.coach` set to the kind of turn.
 - A leader or teacher may record an early-warning review or a support plan for any student in the school, as an educator's decision; only a leader can read the early-warning list and the review record.
+- An agent's run can be read, advanced, decided on and discarded only by the person who started it. An approved action is carried out by that person's own permissions: a support plan an agent proposes is for a student of the teacher's own class.
 
 ## 4. Authentication and access
 
@@ -206,6 +213,19 @@ the request is counted against a per-person limit, the body is parsed, the servi
 domain error becomes a response with the right status. The limit is 60 requests in 10 minutes, set
 with `AI_RATE_LIMIT_PER_10_MIN`, and is kept in memory, so it holds per server process.
 
+### 5.2a Agents
+
+An agent is a bounded run on Pi's agent core (`@earendil-works/pi-agent-core`): the model sees the school's drafting
+tools declared with JSON Schema, chooses which to call through native tool calling, and Pi executes them and keeps
+the transcript. `src/lib/ai/agents/registry.ts` lists the ten, their tools and their limits; `core.ts` holds the
+prompts, the offline core on `pi-ai`'s faux provider and the Anthropic core on `pi-ai`'s Anthropic provider with an
+offline fallback; `src/lib/services/ai/agents` runs one. Which tools fit a run is decided by rule when it starts;
+each `advance` request is one model turn (a second call only when a required tool is reminded), with the transcript
+stored on the run; each draft is checked against rules
+in `src/lib/ai/agents/checks.ts`; and a run may end with a proposal that only the person who started it can approve.
+A run is stored in `agent_runs`, `agent_steps` and `agent_actions`; it is deleted when its person discards it or when
+it is older than the school's retention period. [11-ai-agents.md](./11-ai-agents.md) is the design.
+
 ### 5.3 Providers
 
 | | Demo provider | Claude provider |
@@ -230,8 +250,10 @@ a safe reply.
 
 ### 5.5 Where AI drafts are kept
 
-A draft is returned to the page and not stored: closing the page loses it, and asking again makes a
-new request. What is stored is the session recap and the coaching turns in a transcript, a message
+A single tool's draft is returned to the page and not stored: closing the page loses it, and asking again makes a
+new request. An agent's run is stored, because it spans several requests and a person may come back to it; what it
+stores is described in [11-ai-agents.md](./11-ai-agents.md) §6.
+What else is stored is the session recap and the coaching turns in a transcript, a message
 translation on the message (one at a time), a class update as a message to each family, and an audit
 row for every AI action, including a rating a person gave a draft.
 
@@ -364,6 +386,12 @@ All routes return JSON. Authentication is by session cookie. Errors use
 | `PATCH /api/leader/tools/[id]` | leader | Edit or retire a tool |
 | `GET /api/leader/early-warning/reviews` | leader | Review records |
 | `POST /api/leader/early-warning/reviews` | leader, teacher | Record a decision about a flag |
+| `GET /api/agents` | teacher, parent, leader | The agents the caller may start and the caller's own runs |
+| `POST /api/agents` | teacher, parent, leader | Start a run: the plan is made, no draft yet |
+| `GET /api/agents/runs/[id]` | teacher, parent, leader | One run of the caller's, with its steps and proposals |
+| `POST /api/agents/runs/[id]/advance` | teacher, parent, leader | Take the run's next step |
+| `POST /api/agents/runs/[id]/actions/[actionId]` | teacher, parent, leader | Approve or reject one proposal |
+| `DELETE /api/agents/runs/[id]` | teacher, parent, leader | Discard a run |
 | `GET /api/health` | public | Liveness and provider name |
 
 The hundred tools add 94 routes, `POST /api/teacher/ai/<name>`,

@@ -41,6 +41,9 @@ export function getDb(): DatabaseSync {
     ensureColumn(db, "messages", "reader_translated", "INTEGER NOT NULL DEFAULT 0");
     // How far coaching may go on an assignment: 0 off, 1 a guiding question, 2 the question and its own hint.
     ensureColumn(db, "assignments", "starter_level", "INTEGER NOT NULL DEFAULT 0");
+    // An agent's run keeps the Pi transcript the model has seen.
+    ensureColumn(db, "agent_runs", "transcript_json", "TEXT NOT NULL DEFAULT '[]'");
+    ensureColumn(db, "agent_runs", "blocked_calls", "INTEGER NOT NULL DEFAULT 0");
     seedIfEmpty(db);
     globalThis.__brightPathDb = db;
   }

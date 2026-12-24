@@ -21,6 +21,7 @@ import { toolsFamilyEducation } from "../features/tools-family-education";
 import { toolsCompliance } from "../features/tools-compliance";
 import { toolsWellbeing } from "../features/tools-wellbeing";
 import { toolsRegion } from "../features/tools-region";
+import { agents } from "../features/agents";
 
 /**
  * English is the source of truth. Other dictionaries must define every key;
@@ -653,6 +654,7 @@ export const en = {
   ...toolsCompliance.en,
   ...toolsWellbeing.en,
   ...toolsRegion.en,
+  ...agents.en,
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;

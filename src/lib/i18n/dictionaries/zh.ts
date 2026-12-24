@@ -21,6 +21,7 @@ import { toolsFamilyEducation } from "../features/tools-family-education";
 import { toolsCompliance } from "../features/tools-compliance";
 import { toolsWellbeing } from "../features/tools-wellbeing";
 import { toolsRegion } from "../features/tools-region";
+import { agents } from "../features/agents";
 
 export const zh: Dict = {
   "app.name": "BrightPath",
@@ -646,4 +647,5 @@ export const zh: Dict = {
   ...toolsCompliance.zh,
   ...toolsWellbeing.zh,
   ...toolsRegion.zh,
+  ...agents.zh,
 };

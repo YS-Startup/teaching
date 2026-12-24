@@ -46,6 +46,8 @@ Playwright uses the Chromium build already installed on this machine (revision 1
 | `tools-wiring.test.ts` | Every tool of the hundred is wired end to end: a registry entry, a studio descriptor, a route on disk, sections that match its schema, and labels in all three languages. |
 | `names.test.ts` | The given name of a Chinese name written with or without a space; the name scrubber with Chinese names. |
 | `ai-route.test.ts` | The AI route helper: session and role, method, body and route parameters, domain errors, and the per-person request limit. |
+| `agents-registry.test.ts` | The ten agents: their roles, that every tool they call exists (and has a studio description, except the class update's own view), that a step builds only on earlier steps, every word in three languages, the offline answers pass the checks, and the agent catalogue entries are not audit features. |
+| `agents-core.test.ts` | The notes a step is given and what earlier drafts pass on; the checks and the words they give the model; the system prompt, brief and tool declarations; the offline core on Pi's faux provider; the live core's configuration and its fallback to the offline core when the live stream fails, throws or stalls. |
 
 ## 4. Integration tests (`src/tests/integration`)
 
@@ -68,6 +70,8 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `ai-features-with-claude.test.ts` | What happens to a model's draft when the rules would not accept it as it stands. |
 | `tutor-second-look.test.ts` | The model's second look at a student message, at the time limit too, and the recap fallback. |
 | `ai-<area>.test.ts` | The routes of one area (planning, assessment, classroom, family, parent, leader, student): who is turned away, what the provider is sent, the draft, the audit row, and that nothing was saved or sent. For the student area: the coaching turns and the stuck starter with a stand-in provider. `ai-tools-<area>.test.ts` does the same for the thirteen tool areas, and `ai-tools-shared.test.ts` for the facts they are given. |
+| `ai-agents.test.ts` | Who may start each agent; a run step by step on the Pi loop with the offline model; the tools each agent offers; the audit rows; that no student's full name is sent or stored; the three proposals with approve, reject and a refused edit; that a run belongs to the person who started it; the limits; retention; the relationship re-checked at each turn. |
+| `ai-agents-model.test.ts` | With a scripted model on Pi's faux provider: tools in the model's order, a tool not offered and one called twice, the model's note and carried text, corrections and their budget, the tool budget with refused and unoffered calls, a model that stops before a required tool or fails, the offline fallback and its audit row, a draft, note or summary with names and contact details, the one-step lock. |
 
 ## 5. End-to-end tests (`e2e`)
 
@@ -84,6 +88,7 @@ Each test file gets a fresh temporary database, seeded with the demo school.
 | `accessibility.spec.ts` | axe-core scan of each main page per role (WCAG 2.2 A and AA rules), plus skip link, one `h1`, labelled controls. |
 | `ai-features.spec.ts` | One or two flows for each area of the fifty features: a draft reaches the page, is labelled as AI, and does nothing until a person acts. |
 | `tools.spec.ts` | The tool hubs and studios: a draft in each role, and every area listing the tools it was designed to hold. |
+| `agents.spec.ts` | One agent run in each role that may start one, a proposal decided by the person, and that a student has no agents. |
 
 E2E runs with one worker so that tests share a seeded database in a predictable order. Tests create
 their own records (for example a new assignment) rather than depending on another test's changes. The database

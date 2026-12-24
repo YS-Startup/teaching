@@ -2,6 +2,7 @@ import { runFeature } from "@/lib/ai/feature-tools";
 import { findFeedbackFlagsZh, reviseFeedbackZh } from "@/lib/domain/feedback-language-zh";
 import type { User } from "@/lib/types";
 import { AiFeatureError, audited } from "../core";
+import { modelTextScrubber } from "../names";
 import { LIMITS, assignmentStats, ownAssignment, ownClass, ownStudent, requireTeacher, topicInput } from "./shared";
 import type { Stage } from "@/lib/domain/systems";
 
@@ -13,7 +14,7 @@ import type { Stage } from "@/lib/domain/systems";
  */
 
 /** How long an exam lasts, by stage, in minutes. A school's own length may differ. */
-const EXAM_MINUTES: Record<Stage, number> = { primary: 60, junior: 90, senior: 120 };
+export const EXAM_MINUTES: Record<Stage, number> = { primary: 60, junior: 90, senior: 120 };
 
 /** A question is weak when fewer than this share of the answers a rule could mark were right. */
 const WEAK_BELOW = 0.7;
@@ -63,8 +64,10 @@ export async function draftScoreAnalysis(teacher: User, input: { assignmentId: s
   const stats = assignmentStats(assignment);
   if (stats.submitted === 0) throw new AiFeatureError("invalid", "还没有学生提交这份作业。");
 
+  // The assignment's title and questions are the teacher's own words and may name a student.
+  const clean = modelTextScrubber(teacher.schoolId);
   const result = await runFeature("score_analysis", {
-    title: assignment.title,
+    title: clean(assignment.title),
     subjectZh: assignment.subjectZh,
     stage: assignment.stageName,
     gradeLevel: assignment.gradeLevel,
@@ -74,10 +77,14 @@ export async function draftScoreAnalysis(teacher: User, input: { assignmentId: s
     medianPct: stats.medianPct,
     passRate: stats.passRate,
     excellenceRate: stats.excellenceRate,
-    questions: stats.questions.map((question) => ({ prompt: question.prompt, points: question.points, correctRate: question.correctRate })),
+    questions: stats.questions.map((question) => ({
+      prompt: clean(question.prompt),
+      points: question.points,
+      correctRate: question.correctRate,
+    })),
     notes: input.notes.trim().slice(0, LIMITS.notes),
   });
-  const output = audited(teacher, "score_analysis", result, assignment.title);
+  const output = audited(teacher, "score_analysis", result, clean(assignment.title));
   return {
     ...output,
     figures: {
@@ -106,24 +113,25 @@ export async function draftExamReview(teacher: User, input: { assignmentId: stri
   const stats = assignmentStats(assignment);
   if (stats.submitted === 0) throw new AiFeatureError("invalid", "还没有学生提交这份作业。");
 
+  const clean = modelTextScrubber(teacher.schoolId);
   const result = await runFeature("exam_review", {
-    title: assignment.title,
+    title: clean(assignment.title),
     subjectZh: assignment.subjectZh,
     stage: assignment.stageName,
     gradeLevel: assignment.gradeLevel,
     submitted: stats.submitted,
     averagePct: stats.averagePct,
     questions: stats.questions.map((question) => ({
-      prompt: question.prompt,
+      prompt: clean(question.prompt),
       type: question.type,
       points: question.points,
       correctRate: question.correctRate,
-      commonWrong: question.commonWrong,
+      commonWrong: question.commonWrong.map((entry) => ({ ...entry, answer: clean(entry.answer) })),
       discrimination: question.discrimination,
     })),
     notes: input.notes.trim().slice(0, LIMITS.notes),
   });
-  const output = audited(teacher, "exam_review", result, assignment.title);
+  const output = audited(teacher, "exam_review", result, clean(assignment.title));
   return {
     ...output,
     figures: {

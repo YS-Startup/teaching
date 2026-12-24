@@ -153,6 +153,15 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
   and kept as `小明`; the name scrubber does the same. A leader feature sends the school's own
   settings and counts, never a student's name or an alert excerpt. The exam-material check sends only
   the words around each marker it found, never the text itself.
+- The ten agents run on Pi's agent core and send only what the tools they call are given; an agent
+  reads nothing itself ([11-ai-agents.md](./11-ai-agents.md) §6). A run is stored: the goal, the
+  tools it may call, the Pi transcript, each step's notes and draft, and any proposal. What a person
+  types is redacted as the tools' inputs are, the model's tool-call notes, summary and the
+  assistant's text in the stored transcript go through that same redaction (contact details and
+  every name in the school, with the target student's first name allowed to stay), and a student's
+  full name is taken out of a draft. Pi's attribution header is turned off. A run belongs to the
+  person who started it, and is deleted when they discard it or when it is older than the school's
+  retention period.
 - Personal information detected in a message is replaced with a placeholder before storage.
 - The substitute hand-off a teacher prints for a class carries the roster's names, the study partner's instructions and the work still due. It has no grades, attendance, behaviour or contact details, but it is still a record of students and must be handled as one.
 - The platform stores tutor transcripts for the number of days in the policy (default 365). A
@@ -183,8 +192,9 @@ Low-severity concerns are logged and visible in the same queue with a lower prio
 feature in the registry, the coaching turns and the stuck starter), provider, status and flags. A
 concern raised by the model's second look is recorded as a `safety_response` with the model as its
 provider. A rating a person gives a draft is recorded as a `draft_rating` row with the feature in
-its summary. A class update that a teacher sends is recorded with status `sent`. Leaders can filter
-the log by feature and status. Safety alerts are kept separately with their handling history.
+its summary. A class update that a teacher sends is recorded with status `sent`. An agent's run is
+recorded as `agent_start`, one row per step under the name of the tool the step called, `agent_finish`,
+and `agent_action` with the person's decision. Leaders can filter the log by feature and status. Safety alerts are kept separately with their handling history.
 
 ## 8. Fairness and bias
 

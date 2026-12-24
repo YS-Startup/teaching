@@ -49,6 +49,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/teacher/messages", labelKey: "nav.messages", icon: Mail },
     { href: "/teacher/forms", labelKey: "nav.forms", icon: FileText },
     { href: "/teacher/tools", labelKey: "nav.teachingTools", icon: Languages, needs: "teacher" },
+    { href: "/ai-agents", labelKey: "nav.agents", icon: Bot },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
   parent: [
@@ -57,6 +58,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/parent/ai-info", labelKey: "nav.aiInfo", icon: Info },
     { href: "/parent/forms", labelKey: "nav.forms", icon: FileText },
     { href: "/parent/family-education", labelKey: "nav.familyEducation", icon: Languages, needs: "parent" },
+    { href: "/ai-agents", labelKey: "nav.agents", icon: Bot },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
   leader: [
@@ -68,6 +70,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/leader/announcements", labelKey: "nav.announcements", icon: Megaphone },
     { href: "/leader/forms", labelKey: "nav.forms", icon: FileText },
     { href: "/leader/operations", labelKey: "nav.operations", icon: Languages, needs: "leader" },
+    { href: "/ai-agents", labelKey: "nav.agents", icon: Bot },
     { href: "/ai-features", labelKey: "nav.aiFeatures", icon: Sparkles },
   ],
 };
@@ -83,5 +86,6 @@ export const MOBILE_TABS = 4;
 export function isActive(pathname: string, href: string): boolean {
   if (pathname === href) return true;
   // Only the role's home page uses exact matching, so it does not stay active on every page.
-  return href.split("/").length > 2 && pathname.startsWith(`${href}/`);
+  // The agents' hub is the exception: it stays active on an agent's page.
+  return (href.split("/").length > 2 || href === "/ai-agents") && pathname.startsWith(`${href}/`);
 }

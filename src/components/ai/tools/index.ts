@@ -57,3 +57,8 @@ export const LEADER_AREAS: ToolsAreaId[] = ["compliance", "wellbeing", "region"]
 
 export { FAMILY_EDUCATION_TOOLS };
 export type { StudioTool } from "./types";
+
+/** Every tool of the hundred by feature name, for a page that shows a draft without its form. */
+export const TOOL_DESCRIPTORS: Record<string, StudioTool> = Object.fromEntries(
+  [...Object.values(TOOL_AREAS).flatMap((area) => area.tools), ...FAMILY_EDUCATION_TOOLS].map((tool) => [tool.feature, tool]),
+);

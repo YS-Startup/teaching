@@ -1,3 +1,4 @@
+import { AGENT_IDS, AGENTS } from "./agents/registry";
 import type { Role } from "@/lib/types";
 import * as assessment from "./features/assessment";
 import * as classroom from "./features/classroom";
@@ -112,6 +113,9 @@ const EXTRA_ROLES: Record<string, Role[]> = {
   thread_summary: ["teacher"],
 };
 
+/** The ten agents, each for the role that may start it. */
+const AGENT_ENTRIES: DirectoryEntry[] = AGENT_IDS.map((id) => ({ feature: `agent_${id}`, roles: [AGENTS[id].role] }));
+
 export const FEATURE_DIRECTORY: DirectoryEntry[] = [
   ...BUILT_IN,
   ...STUDENT,
@@ -126,13 +130,22 @@ export const FEATURE_DIRECTORY: DirectoryEntry[] = [
   ...TOOLS_LEADER,
   ...COACH,
   ...ON_BUILT_IN,
+  ...AGENT_ENTRIES,
 ].map((entry) => ({ feature: entry.feature, roles: [...new Set([...entry.roles, ...(EXTRA_ROLES[entry.feature] ?? [])])] }));
 
-/** Every value the `feature` column of the audit log can hold. */
+/**
+ * Every value the `feature` column of the audit log can hold. The agents
+ * themselves (agent_lesson_prep, …) are a catalogue entry for the AI features
+ * page only: the log records an agent's start, its tools, its finish and its
+ * actions, never the agent's own name as a feature.
+ */
 export const AUDIT_FEATURES: string[] = [
-  ...FEATURE_DIRECTORY.map((entry) => entry.feature),
+  ...FEATURE_DIRECTORY.filter((entry) => !/^agent_/.test(entry.feature)).map((entry) => entry.feature),
   "policy",
   "draft_rating",
+  "agent_start",
+  "agent_finish",
+  "agent_action",
 ];
 
 /**
